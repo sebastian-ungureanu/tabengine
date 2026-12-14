@@ -1,0 +1,331 @@
+import { memo, useId } from 'react';
+
+export interface SpeedTrainerState {
+  enabled: boolean;
+  startPercent: number;
+  targetPercent: number;
+  stepPercent: number;
+  loopsPerStep: number;
+  currentPercent: number;
+  completedLoopsInStep: number;
+}
+
+export interface PracticePopoverProps {
+  popoverId: string;
+  scoreLoaded: boolean;
+  totalBars: number;
+  currentBarIndex: number;
+  isLoopEnabled: boolean;
+  loopBarRange: { startBar: number; endBar: number } | null;
+  onToggleLoop: () => void;
+  onSetLoopStartAtCurrent: () => void;
+  onSetLoopEndAtCurrent: () => void;
+  onLoopCurrentBar: () => void;
+  onUpdateLoopBars: (startBar: number, endBar: number) => void;
+  onClearLoop: () => void;
+  speedTrainer: SpeedTrainerState;
+  onUpdateSpeedTrainer: (patch: Partial<SpeedTrainerState>) => void;
+  onRestartSpeedTrainer: () => void;
+  masterVolumePercent: number;
+  onMasterVolumeChange: (percent: number) => void;
+  globalTransposeSemitones: number;
+  onGlobalTransposeChange: (semitones: number) => void;
+  showFretboard: boolean;
+  onToggleFretboard: () => void;
+}
+
+export const PracticePopover = memo(({
+  popoverId,
+  scoreLoaded,
+  totalBars,
+  currentBarIndex,
+  isLoopEnabled,
+  loopBarRange,
+  onToggleLoop,
+  onSetLoopStartAtCurrent,
+  onSetLoopEndAtCurrent,
+  onLoopCurrentBar,
+  onUpdateLoopBars,
+  onClearLoop,
+  speedTrainer,
+  onUpdateSpeedTrainer,
+  onRestartSpeedTrainer,
+  masterVolumePercent,
+  onMasterVolumeChange,
+  globalTransposeSemitones,
+  onGlobalTransposeChange,
+  showFretboard,
+  onToggleFretboard
+}: PracticePopoverProps) => {
+  const uid = useId();
+  const popoverProps = { popover: 'auto' } as Record<string, string>;
+
+  const startBar1 = loopBarRange ? loopBarRange.startBar + 1 : 1;
+  const endBar1 = loopBarRange ? loopBarRange.endBar + 1 : Math.max(1, totalBars);
+
+  return (
+    <div
+      id={popoverId}
+      className="practice-popover"
+      {...popoverProps}
+    >
+      <div className="practice-popover-header">
+        <strong>Practice Studio</strong>
+        <span>Bar {scoreLoaded ? currentBarIndex + 1 : '-'}</span>
+      </div>
+
+      {/* Master Volume & Global Pitch Shift */}
+      <div className="practice-section">
+        <div className="practice-field">
+          <div className="practice-field-top">
+            <label htmlFor={`${uid}-master-vol`}>Master Volume</label>
+            <strong>{masterVolumePercent}%</strong>
+          </div>
+          <div className="practice-volume-row">
+            <input
+              id={`${uid}-master-vol`}
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              value={masterVolumePercent}
+              onChange={(e) => onMasterVolumeChange(parseInt(e.target.value, 10) || 0)}
+            />
+            <button
+              type="button"
+              onClick={() => onMasterVolumeChange(masterVolumePercent === 0 ? 100 : 0)}
+            >
+              {masterVolumePercent === 0 ? 'Unmute' : 'Mute'}
+            </button>
+          </div>
+        </div>
+
+        <div className="practice-field">
+          <div className="practice-field-top">
+            <span id={`${uid}-pitch-label`}>Global Pitch Shift</span>
+            <strong>
+              {globalTransposeSemitones === 0
+                ? 'Original (0 st)'
+                : `${globalTransposeSemitones > 0 ? `+${globalTransposeSemitones}` : globalTransposeSemitones} st`}
+            </strong>
+          </div>
+          <div className="practice-transpose-row" role="group" aria-labelledby={`${uid}-pitch-label`}>
+            <button
+              type="button"
+              disabled={globalTransposeSemitones <= -12}
+              onClick={() => onGlobalTransposeChange(globalTransposeSemitones - 1)}
+              aria-label="Shift pitch down 1 semitone"
+            >
+              -1 st
+            </button>
+            <button
+              type="button"
+              disabled={globalTransposeSemitones === 0}
+              onClick={() => onGlobalTransposeChange(0)}
+            >
+              Reset
+            </button>
+            <button
+              type="button"
+              disabled={globalTransposeSemitones >= 12}
+              onClick={() => onGlobalTransposeChange(globalTransposeSemitones + 1)}
+              aria-label="Shift pitch up 1 semitone"
+            >
+              +1 st
+            </button>
+          </div>
+        </div>
+
+        <div className="practice-toggle-row">
+          <label htmlFor={`${uid}-fretboard-toggle`}>Live Visual Fretboard</label>
+          <input
+            id={`${uid}-fretboard-toggle`}
+            type="checkbox"
+            checked={showFretboard}
+            onChange={onToggleFretboard}
+          />
+        </div>
+      </div>
+
+      {/* A-B Section Looping */}
+      <div className="practice-section">
+        <div className="practice-toggle-row">
+          <label htmlFor={`${uid}-loop-enable`}>A–B Section Loop (L)</label>
+          <input
+            id={`${uid}-loop-enable`}
+            type="checkbox"
+            checked={isLoopEnabled}
+            disabled={!scoreLoaded}
+            onChange={onToggleLoop}
+          />
+        </div>
+
+        <div className="practice-loop-quick-row">
+          <button
+            type="button"
+            disabled={!scoreLoaded}
+            onClick={onSetLoopStartAtCurrent}
+            title="Set loop start A to current bar (shortcut: [)"
+          >
+            Set A ([)
+          </button>
+          <button
+            type="button"
+            disabled={!scoreLoaded}
+            onClick={onSetLoopEndAtCurrent}
+            title="Set loop end B to current bar (shortcut: ])"
+          >
+            Set B (])
+          </button>
+          <button
+            type="button"
+            disabled={!scoreLoaded}
+            onClick={onLoopCurrentBar}
+          >
+            1 Bar
+          </button>
+          <button
+            type="button"
+            disabled={!loopBarRange && !isLoopEnabled}
+            onClick={onClearLoop}
+          >
+            Clear
+          </button>
+        </div>
+
+        {scoreLoaded && totalBars > 0 && (
+          <div className="practice-bar-bounds-row">
+            <label htmlFor={`${uid}-loop-start`}>From</label>
+            <select
+              id={`${uid}-loop-start`}
+              value={String(startBar1)}
+              onChange={(e) => {
+                const nextStart = (parseInt(e.target.value, 10) || 1) - 1;
+                const curEnd = loopBarRange ? loopBarRange.endBar : totalBars - 1;
+                onUpdateLoopBars(nextStart, Math.max(nextStart, curEnd));
+              }}
+            >
+              {Array.from({ length: totalBars }, (_, i) => i + 1).map(barNum => (
+                <option key={barNum} value={String(barNum)}>Bar {barNum}</option>
+              ))}
+            </select>
+            <label htmlFor={`${uid}-loop-end`}>To</label>
+            <select
+              id={`${uid}-loop-end`}
+              value={String(endBar1)}
+              onChange={(e) => {
+                const nextEnd = (parseInt(e.target.value, 10) || 1) - 1;
+                const curStart = loopBarRange ? loopBarRange.startBar : 0;
+                onUpdateLoopBars(Math.min(curStart, nextEnd), nextEnd);
+              }}
+            >
+              {Array.from({ length: totalBars }, (_, i) => i + 1).map(barNum => (
+                <option key={barNum} value={String(barNum)}>Bar {barNum}</option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {/* Progressive Speed Trainer */}
+      <div className="practice-section">
+        <div className="practice-toggle-row">
+          <label htmlFor={`${uid}-trainer-enable`}>Speed Trainer (Auto-Ramp)</label>
+          <input
+            id={`${uid}-trainer-enable`}
+            type="checkbox"
+            checked={speedTrainer.enabled}
+            disabled={!scoreLoaded}
+            onChange={(e) => onUpdateSpeedTrainer({ enabled: e.target.checked })}
+          />
+        </div>
+
+        <div className="speed-trainer-grid">
+          <div className="trainer-select-cell">
+            <label htmlFor={`${uid}-tr-start`}>Start</label>
+            <select
+              id={`${uid}-tr-start`}
+              value={String(speedTrainer.startPercent)}
+              disabled={!scoreLoaded}
+              onChange={(e) => {
+                const start = parseInt(e.target.value, 10) || 70;
+                onUpdateSpeedTrainer({
+                  startPercent: start,
+                  targetPercent: Math.max(start, speedTrainer.targetPercent)
+                });
+              }}
+            >
+              {[40, 50, 60, 70, 75, 80, 85, 90, 100].map(pct => (
+                <option key={pct} value={String(pct)}>{pct}%</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="trainer-select-cell">
+            <label htmlFor={`${uid}-tr-target`}>Target</label>
+            <select
+              id={`${uid}-tr-target`}
+              value={String(speedTrainer.targetPercent)}
+              disabled={!scoreLoaded}
+              onChange={(e) => {
+                const target = parseInt(e.target.value, 10) || 100;
+                onUpdateSpeedTrainer({
+                  targetPercent: target,
+                  startPercent: Math.min(speedTrainer.startPercent, target)
+                });
+              }}
+            >
+              {[75, 85, 90, 95, 100, 105, 110, 120, 125, 150].map(pct => (
+                <option key={pct} value={String(pct)}>{pct}%</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="trainer-select-cell">
+            <label htmlFor={`${uid}-tr-step`}>Step</label>
+            <select
+              id={`${uid}-tr-step`}
+              value={String(speedTrainer.stepPercent)}
+              disabled={!scoreLoaded}
+              onChange={(e) => onUpdateSpeedTrainer({ stepPercent: parseInt(e.target.value, 10) || 5 })}
+            >
+              {[2, 5, 10, 15].map(pct => (
+                <option key={pct} value={String(pct)}>+{pct}%</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="trainer-select-cell">
+            <label htmlFor={`${uid}-tr-reps`}>Every</label>
+            <select
+              id={`${uid}-tr-reps`}
+              value={String(speedTrainer.loopsPerStep)}
+              disabled={!scoreLoaded}
+              onChange={(e) => onUpdateSpeedTrainer({ loopsPerStep: parseInt(e.target.value, 10) || 2 })}
+            >
+              {[1, 2, 3, 4].map(reps => (
+                <option key={reps} value={String(reps)}>{reps}× loop</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {speedTrainer.enabled && (
+          <div className="speed-trainer-status">
+            <span>
+              Now <strong>{speedTrainer.currentPercent}%</strong> → {speedTrainer.targetPercent}%
+              {' '}({speedTrainer.completedLoopsInStep}/{speedTrainer.loopsPerStep} loops)
+            </span>
+            <button type="button" onClick={onRestartSpeedTrainer}>
+              Restart
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
+PracticePopover.displayName = 'PracticePopover';
+
+export default PracticePopover;

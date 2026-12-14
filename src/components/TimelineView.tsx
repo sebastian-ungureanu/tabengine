@@ -71,6 +71,10 @@ interface TimelineViewProps {
     onTrackSettingsChange: (trackIndex: number, settings: Partial<TrackSettings>) => void;
     onRenameTrack: (trackIndex: number, nextName: string) => void;
     onRequestDeleteTrack: (trackIndex: number) => void;
+    loopBarRange?: { startBar: number; endBar: number } | null;
+    isLoopEnabled?: boolean;
+    onLoopBarRangeChange?: (range: { startBar: number; endBar: number } | null, enableLoop?: boolean) => void;
+    onToggleLoop?: () => void;
 }
 
 const MIN_TIMELINE_TRACK_HEIGHT = 34;
@@ -252,11 +256,13 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
     draggedTrackIndex, trackDropIndex, onTrackDragStart, onTrackDragOver, onTrackDrop, onTrackDragEnd,
     initialTick = 0, onSeek, timelineMode, onTimelineModeChange,
     snapToBarStart, onSnapToBarStartChange, selectionMode, onSelectionModeChange,
-    trackSettings, onTrackSettingsChange, onRenameTrack, onRequestDeleteTrack
+    trackSettings, onTrackSettingsChange, onRenameTrack, onRequestDeleteTrack,
+    loopBarRange = null, isLoopEnabled = false, onLoopBarRangeChange, onToggleLoop
 }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const tracksRef = useRef<HTMLDivElement>(null);
     const visualRef = useRef<HTMLDivElement>(null);
+    const rulerGridRef = useRef<HTMLDivElement>(null);
     const playheadRef = useRef<HTMLDivElement>(null);
     const barNumberRef = useRef<HTMLSpanElement>(null);
     const timeSigRef = useRef<HTMLSpanElement>(null);
@@ -556,15 +562,92 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
         const x = e.clientX - rect.left;
         const percentage = Math.max(0, Math.min(1, x / rect.width));
         const clickedTick = Math.floor(percentage * totalTicks);
+        const clickedBarIndex = findBarIndexAtTick(barStartTicks, clickedTick);
+
+        if (e.shiftKey && onLoopBarRangeChange) {
+            const anchorBar = loopBarRange
+                ? loopBarRange.startBar
+                : findBarIndexAtTick(barStartTicks, currentTickRef.current);
+            const startBar = Math.min(anchorBar, clickedBarIndex);
+            const endBar = Math.max(anchorBar, clickedBarIndex);
+            onLoopBarRangeChange({ startBar, endBar }, true);
+            return;
+        }
 
         if (!snapToBarStart) {
             onSeek(clickedTick, trackIndex);
             return;
         }
 
-        const clickedBarIndex = findBarIndexAtTick(barStartTicks, clickedTick);
         onSeek(Math.floor(barSnapTicks[clickedBarIndex] ?? clickedTick), trackIndex);
     };
+
+    const handleRulerMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
+        if (event.button !== 0 || !rulerGridRef.current || totalTicks <= 0 || !onLoopBarRangeChange) return;
+        event.preventDefault();
+
+        const resolveBarAtClientX = (clientX: number) => {
+            const rect = rulerGridRef.current!.getBoundingClientRect();
+            const pct = rect.width > 0 ? Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width)) : 0;
+            const tick = Math.floor(pct * totalTicks);
+            return findBarIndexAtTick(barStartTicks, tick);
+        };
+
+        const anchorBar = resolveBarAtClientX(event.clientX);
+        let didDrag = false;
+
+        const onMove = (moveEvent: MouseEvent) => {
+            const currentBar = resolveBarAtClientX(moveEvent.clientX);
+            if (currentBar !== anchorBar) {
+                didDrag = true;
+            }
+            if (didDrag) {
+                onLoopBarRangeChange(
+                    { startBar: Math.min(anchorBar, currentBar), endBar: Math.max(anchorBar, currentBar) },
+                    true
+                );
+            }
+        };
+
+        const onUp = (upEvent: MouseEvent) => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+            const endBar = resolveBarAtClientX(upEvent.clientX);
+            if (!didDrag) {
+                if (upEvent.shiftKey) {
+                    const base = loopBarRange
+                        ? loopBarRange.startBar
+                        : findBarIndexAtTick(barStartTicks, currentTickRef.current);
+                    onLoopBarRangeChange(
+                        { startBar: Math.min(base, endBar), endBar: Math.max(base, endBar) },
+                        true
+                    );
+                } else {
+                    onSeek(barStartTicks[endBar] ?? 0);
+                }
+            }
+        };
+
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+    };
+
+    const loopOverlayBounds = (() => {
+        if (!loopBarRange || totalBars <= 0 || barPositions.length === 0) return null;
+        const s = Math.max(0, Math.min(totalBars - 1, loopBarRange.startBar));
+        const e = Math.max(s, Math.min(totalBars - 1, loopBarRange.endBar));
+        const startPos = barPositions[s];
+        const endPos = barPositions[e];
+        if (!startPos || !endPos) return null;
+        const leftPct = startPos.leftPct;
+        const rightPct = endPos.leftPct + endPos.widthPct;
+        return {
+            leftPct,
+            widthPct: Math.max(0.4, rightPct - leftPct),
+            startBar: s + 1,
+            endBar: e + 1
+        };
+    })();
 
     const startRenamingTrack = (track: alphaTab.model.Track) => {
         didCancelRename.current = false;
@@ -657,6 +740,33 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                             Multi
                         </button>
                     </div>
+                    {onToggleLoop && (
+                        <div className="timeline-tool-group">
+                            <span className="timeline-tool-label">A–B Loop:</span>
+                            <button
+                                className={isLoopEnabled ? 'active' : ''}
+                                type="button"
+                                aria-pressed={isLoopEnabled}
+                                onClick={onToggleLoop}
+                                title="Drag on ruler or Shift+click timeline to select A–B loop bars"
+                            >
+                                {loopOverlayBounds
+                                    ? `Bars ${loopOverlayBounds.startBar}–${loopOverlayBounds.endBar}`
+                                    : isLoopEnabled
+                                        ? 'Full Song'
+                                        : 'Off'}
+                            </button>
+                            {loopBarRange && onLoopBarRangeChange && (
+                                <button
+                                    type="button"
+                                    onClick={() => onLoopBarRangeChange(null, false)}
+                                    aria-label="Clear A-B loop range"
+                                >
+                                    Clear
+                                </button>
+                            )}
+                        </div>
+                    )}
                 </div>
                 <div className="timeline-meta">
                     <span ref={barNumberRef}>Bar 1</span>
@@ -666,12 +776,29 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
             </div>
             <div className="timeline-ruler">
                 <div className="timeline-ruler-spacer" />
-                <div className="timeline-ruler-grid">
+                <div
+                    ref={rulerGridRef}
+                    className="timeline-ruler-grid"
+                    onMouseDown={handleRulerMouseDown}
+                    title="Click to seek, or drag across bars to set A–B loop range"
+                >
                     <TimelineBarGrid
                         minorPath={gridPaths.rulerMinorPath}
                         majorPath={gridPaths.majorPath}
                         variant="ruler"
                     />
+                    {loopOverlayBounds && (
+                        <div
+                            className={`timeline-ruler-loop ${isLoopEnabled ? 'active' : 'inactive'}`}
+                            style={{
+                                left: `${loopOverlayBounds.leftPct}%`,
+                                width: `${loopOverlayBounds.widthPct}%`
+                            }}
+                            aria-hidden="true"
+                        >
+                            <em>A–B {loopOverlayBounds.startBar}–{loopOverlayBounds.endBar}</em>
+                        </div>
+                    )}
                     {rulerMarks.map(mark => {
                         const leftPct = barPositions[mark - 1]?.leftPct ?? ((mark - 1) / totalBars) * 100;
                         return (
@@ -688,6 +815,16 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                 style={{ '--timeline-track-count': timelineTracks.length } as React.CSSProperties}
             >
                 <div className="timeline-playhead-layer">
+                    {loopOverlayBounds && (
+                        <div
+                            className={`timeline-tracks-loop ${isLoopEnabled ? 'active' : 'inactive'}`}
+                            style={{
+                                left: `${loopOverlayBounds.leftPct}%`,
+                                width: `${loopOverlayBounds.widthPct}%`
+                            }}
+                            aria-hidden="true"
+                        />
+                    )}
                     <div
                         ref={playheadRef}
                         className="timeline-playhead"

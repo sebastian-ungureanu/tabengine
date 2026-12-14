@@ -22,6 +22,9 @@ export interface AlphaTabEditorProps {
   onBeatClick?: (beat: alphaTab.model.Beat) => void;
   onTabCellSelect?: (event: TabCellClickEvent) => void;
   onPositionChanged?: (args: alphaTab.synth.PositionChangedEventArgs) => void;
+  onActiveBeatsChanged?: (beats: alphaTab.model.Beat[]) => void;
+  onPlayerFinished?: () => void;
+  onSheetPlaybackRangeSelected?: (range: { startTick: number; endTick: number } | null) => void;
 }
 
 export interface DisplaySettingsOptions {
@@ -33,7 +36,7 @@ export interface DisplaySettingsOptions {
 }
 
 export interface AlphaTabEditorRef {
-  loadScore: (data: unknown) => void;
+  loadScore: (data: unknown, trackIndices?: number[]) => void;
   clearScore: () => void;
   playPause: () => void;
   stop: () => void;
@@ -43,15 +46,28 @@ export interface AlphaTabEditorRef {
   setTabRhythmMode: (rhythmMode: alphaTab.TabRhythmMode, tracks?: alphaTab.model.Track[]) => void;
   setZoom: (zoom: number) => void;
   setPlaybackSpeed: (speed: number) => void;
+  setMasterVolume: (volume: number) => void;
+  setGlobalTranspose: (semitones: number) => void;
+  setLoopRange: (range: { startTick: number; endTick: number } | null, isLooping: boolean) => void;
   setMetronomeVolume: (volume: number) => void;
   setCountInVolume: (volume: number) => void;
   seekToTick: (tick: number, options?: { scrollToCursor?: boolean; waitForRender?: boolean }) => void;
   reloadMidi: (preserveTick?: boolean) => void;
+  refreshBarTiming: () => void;
   api: alphaTab.AlphaTabApi | null;
 }
 
 const isEditableStringedStaff = (staff: alphaTab.model.Staff | null | undefined) => {
   return Boolean(staff && staff.isStringed && !staff.isPercussion && staff.tuning.length > 0);
+};
+
+const rangesEqual = (
+  a: { startTick: number; endTick: number } | null,
+  b: { startTick: number; endTick: number } | null
+) => {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.startTick === b.startTick && a.endTick === b.endTick;
 };
 
 const getTabBarBoundsList = (masterBar: alphaTab.rendering.MasterBarBounds) => {
@@ -222,6 +238,14 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
   const pendingResumePlaybackRef = useRef(false);
   const seekScrollTimerRef = useRef<number | null>(null);
   const suppressCursorScrollUntilRef = useRef(0);
+  const masterVolumeRef = useRef(1);
+  const globalTransposeRef = useRef(0);
+  const loopStateRef = useRef<{
+    range: { startTick: number; endTick: number } | null;
+    isLooping: boolean;
+  }>({ range: null, isLooping: false });
+  const appliedLoopRangeRef = useRef<{ startTick: number; endTick: number } | null>(null);
+  const appliedIsLoopingRef = useRef(false);
   const propsRef = useRef(props);
   useLayoutEffect(() => {
     propsRef.current = props;
@@ -307,6 +331,8 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
         enableCursor: true,
         enableAnimatedBeatCursor: false,
         enableElementHighlighting: true,
+        enablePlaybackRangeSelection: true,
+        resetPlaybackRangeOnClick: false,
         scrollElement: scrollElement ?? undefined,
         scrollMode: alphaTab.ScrollMode.OffScreen,
         scrollOffsetY: -56,
@@ -412,6 +438,33 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
 
     api.midiLoaded.on(() => {
       if (isDisposed) return;
+
+      api.masterVolume = masterVolumeRef.current;
+      if (api.player) {
+        const semitones = globalTransposeRef.current;
+        for (let ch = 0; ch < 16; ch++) {
+          if (ch === 9) continue; // Never pitch-shift MIDI percussion channel 10 (0-based 9)
+          api.player.setChannelTranspositionPitch(ch, semitones);
+        }
+      }
+
+      const { isLooping, range } = loopStateRef.current;
+      const desiredRange =
+        isLooping && range && range.endTick > range.startTick
+          ? { startTick: range.startTick, endTick: range.endTick }
+          : null;
+      appliedIsLoopingRef.current = isLooping;
+      appliedLoopRangeRef.current = desiredRange;
+      api.isLooping = isLooping;
+      if (desiredRange) {
+        const pr = new alphaTab.synth.PlaybackRange();
+        pr.startTick = desiredRange.startTick;
+        pr.endTick = desiredRange.endTick;
+        api.playbackRange = pr;
+      } else {
+        api.playbackRange = null;
+      }
+
       const restoreTick = pendingRestoreTickRef.current;
       const shouldResume = pendingResumePlaybackRef.current;
       if (restoreTick !== null) {
@@ -428,7 +481,35 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     api.playerStateChanged.on((args) => {
       if (isDisposed) return;
       const playing = args.state === alphaTab.synth.PlayerState.Playing;
+      if (!playing) {
+        propsRef.current.onActiveBeatsChanged?.([]);
+      }
       propsRef.current.onPlaybackStatusChanged?.(playing);
+    });
+
+    api.activeBeatsChanged.on((args) => {
+      if (isDisposed) return;
+      propsRef.current.onActiveBeatsChanged?.(args.activeBeats);
+    });
+
+    api.playerFinished.on(() => {
+      if (isDisposed) return;
+      propsRef.current.onPlayerFinished?.();
+    });
+
+    api.playbackRangeChanged.on((args) => {
+      if (isDisposed) return;
+      const pr = args.playbackRange;
+      if (!pr || pr.endTick <= pr.startTick) return;
+      const applied = appliedLoopRangeRef.current;
+      if (applied && applied.startTick === pr.startTick && applied.endTick === pr.endTick) {
+        return;
+      }
+      appliedLoopRangeRef.current = { startTick: pr.startTick, endTick: pr.endTick };
+      propsRef.current.onSheetPlaybackRangeSelected?.({
+        startTick: pr.startTick,
+        endTick: pr.endTick
+      });
     });
 
     const handleSurfaceMouseDown = (event: MouseEvent) => {
@@ -512,11 +593,13 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
   }, []);
 
   useImperativeHandle(ref, () => ({
-    loadScore: (data: unknown) => {
+    loadScore: (data: unknown, trackIndices?: number[]) => {
       pendingPostRenderScrollRef.current = false;
       pendingRestoreTickRef.current = null;
       pendingResumePlaybackRef.current = false;
-      apiRef.current?.load(data);
+      appliedLoopRangeRef.current = null;
+      appliedIsLoopingRef.current = false;
+      apiRef.current?.load(data, trackIndices);
     },
     clearScore: () => {
       const api = apiRef.current;
@@ -529,6 +612,8 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       pendingPostRenderScrollRef.current = false;
       pendingRestoreTickRef.current = null;
       pendingResumePlaybackRef.current = false;
+      appliedLoopRangeRef.current = null;
+      appliedIsLoopingRef.current = false;
       barStartTicksRef.current = [];
       if (tabCursorRef.current) {
         tabCursorRef.current.style.display = 'none';
@@ -622,6 +707,52 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
         apiRef.current.playbackSpeed = speed;
       }
     },
+    setMasterVolume: (volume: number) => {
+      const clamped = Math.max(0, Math.min(1, volume));
+      masterVolumeRef.current = clamped;
+      if (apiRef.current) {
+        apiRef.current.masterVolume = clamped;
+      }
+    },
+    setGlobalTranspose: (semitones: number) => {
+      const clamped = Math.max(-12, Math.min(12, Math.round(semitones)));
+      globalTransposeRef.current = clamped;
+      const player = apiRef.current?.player;
+      if (player) {
+        for (let ch = 0; ch < 16; ch++) {
+          if (ch === 9) continue;
+          player.setChannelTranspositionPitch(ch, clamped);
+        }
+      }
+    },
+    setLoopRange: (range: { startTick: number; endTick: number } | null, isLooping: boolean) => {
+      loopStateRef.current = { range, isLooping };
+      const api = apiRef.current;
+      if (!api) return;
+
+      const desiredRange =
+        isLooping && range && range.endTick > range.startTick
+          ? { startTick: range.startTick, endTick: range.endTick }
+          : null;
+
+      if (appliedIsLoopingRef.current !== isLooping) {
+        appliedIsLoopingRef.current = isLooping;
+        api.isLooping = isLooping;
+      }
+
+      if (!rangesEqual(appliedLoopRangeRef.current, desiredRange)) {
+        appliedLoopRangeRef.current = desiredRange;
+        if (desiredRange) {
+          const pr = new alphaTab.synth.PlaybackRange();
+          pr.startTick = desiredRange.startTick;
+          pr.endTick = desiredRange.endTick;
+          api.playbackRange = pr;
+        } else {
+          api.playbackRange = null;
+          api.clearPlaybackRangeHighlight();
+        }
+      }
+    },
     setMetronomeVolume: (volume: number) => {
       if (apiRef.current) {
         apiRef.current.metronomeVolume = volume;
@@ -662,12 +793,19 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       const api = apiRef.current;
       if (!api?.score) return;
 
+      barStartTicksRef.current = computeBarTiming(api.score).barStartTicks;
       const wasPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
       if (preserveTick) {
         pendingRestoreTickRef.current = api.tickPosition;
       }
       pendingResumePlaybackRef.current = wasPlaying;
       api.loadMidiForScore();
+    },
+    refreshBarTiming: () => {
+      const api = apiRef.current;
+      if (api?.score) {
+        barStartTicksRef.current = computeBarTiming(api.score).barStartTicks;
+      }
     },
     get api() {
       return apiRef.current;

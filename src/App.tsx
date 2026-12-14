@@ -1,10 +1,17 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, useId } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import AlphaTabEditor, { type AlphaTabEditorRef, type TabCellClickEvent, type TabCellSelection } from './components/AlphaTabEditor';
+import BarEditorSection from './components/BarEditorSection';
+import ChordDiagram from './components/ChordDiagram';
+import FretboardView, { type FretboardViewRef } from './components/FretboardView';
 import InstrumentIcon from './components/InstrumentIcon';
+import NonStringNoteEditor from './components/NonStringNoteEditor';
+import PracticePopover, { type SpeedTrainerState } from './components/PracticePopover';
+import TechniqueDetailEditor, { type NoteDetailSnapshot } from './components/TechniqueDetailEditor';
 import TimelineView, { type TimelineViewRef, type TrackSettings } from './components/TimelineView';
 import { ToolbarButton, ToolbarTooltipPortalProvider } from './components/ToolbarButton';
 import { assetPath } from './utils/assetPaths';
+import { resolveChordDiagramShape, type ChordDiagramShape } from './utils/chordShapes';
 import { repairGpBufferIfNeeded } from './utils/gpFileRepair';
 import {
   applyInstrumentPresetToTrack,
@@ -15,10 +22,39 @@ import {
   getTrackInstrumentPresetById,
   TRACK_INSTRUMENT_GROUPS
 } from './utils/instruments';
+import {
+  applyBendPointsToNote,
+  BEND_PRESETS,
+  deleteBarFromScore,
+  duplicateBarInScore,
+  insertBarInScore,
+  toggleDrumPadOnBeat,
+  togglePitchedNoteOnBeat,
+  updateBarKeySignature,
+  updateBarRepeats,
+  updateBarSection,
+  updateBarTempoAutomation,
+  updateBarTimeSignature,
+  type DrumPadDefinition
+} from './utils/scoreEditing';
+import {
+  applyClipboardBarToTarget,
+  applyClipboardBeatToTarget,
+  createBarClipboard,
+  createBeatClipboard,
+  deserializeScoreSnapshot,
+  HISTORY_MERGE_WINDOW_MS,
+  MAX_HISTORY_ENTRIES,
+  resolveSelectionCursor,
+  serializeScoreCleanly,
+  serializeSelectionCursor,
+  type ScoreClipboardData,
+  type ScoreHistoryEntry
+} from './utils/scoreHistory';
 import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick, getTracksInOrder } from './utils/scoreUtils';
 import './App.css';
 
-type IconName = 'skip-back' | 'rewind' | 'play' | 'pause' | 'fast-forward' | 'stop' | 'minus' | 'plus' | 'arrow-up' | 'arrow-down' | 'metronome' | 'count-in' | 'reset' | 'song-prev' | 'song-next' | 'trash' | 'moon' | 'sun' | 'fullscreen' | 'fullscreen-exit';
+type IconName = 'skip-back' | 'rewind' | 'play' | 'pause' | 'fast-forward' | 'stop' | 'minus' | 'plus' | 'arrow-up' | 'arrow-down' | 'metronome' | 'count-in' | 'reset' | 'song-prev' | 'song-next' | 'trash' | 'moon' | 'sun' | 'fullscreen' | 'fullscreen-exit' | 'undo' | 'redo' | 'loop' | 'fretboard';
 type ThemeMode = 'dark' | 'light';
 
 interface TrackLyrics {
@@ -33,6 +69,7 @@ interface SongChord {
   barNumber: number;
   trackName: string;
   tick: number;
+  chordObj: alphaTab.model.Chord | null;
 }
 
 interface PlaylistSong {
@@ -72,13 +109,14 @@ interface SelectedBeatSnapshot {
   beatCountInVoice: number;
   barNumber: number;
   isStringed: boolean;
+  isPercussion: boolean;
 }
 
 type TechniqueId = 'vibrato' | 'bend' | 'slide' | 'harmonic' | 'tap' | 'grace' | 'mute' | 'letRing' | 'tie' | 'hammerPull';
 type DefaultTrackType = 'guitar' | 'bass' | 'drums';
 type TimelineMode = 'bars' | 'timeline';
 type SelectionMode = 'single' | 'multi';
-type SidebarSectionId = 'display' | 'instrument' | 'tuning' | 'edit-note' | 'technique';
+type SidebarSectionId = 'display' | 'instrument' | 'tuning' | 'bar' | 'edit-note' | 'technique';
 
 interface ScoreMetadata {
   title: string;
@@ -507,6 +545,40 @@ const Icon = ({ name }: { name: IconName }) => {
           <path d="m21 15-6 6" />
         </svg>
       );
+    case 'undo':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 14 4 9l5-5" />
+          <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+        </svg>
+      );
+    case 'redo':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m15 14 5-5-5-5" />
+          <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+        </svg>
+      );
+    case 'loop':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m17 2 4 4-4 4" />
+          <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+          <path d="m7 22-4-4 4-4" />
+          <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+        </svg>
+      );
+    case 'fretboard':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="6" width="18" height="12" rx="2" />
+          <path d="M8 6v12" />
+          <path d="M13 6v12" />
+          <path d="M17.5 6v12" />
+          <path d="M3 10h18" />
+          <path d="M3 14h18" />
+        </svg>
+      );
   }
 };
 
@@ -698,7 +770,8 @@ const extractChordsFromScore = (
               name: chordName,
               barNumber: bar.index + 1,
               trackName: track.name,
-              tick
+              tick,
+              chordObj: chord
             });
           });
         });
@@ -745,15 +818,19 @@ const createSelectedNoteSnapshot = (note: alphaTab.model.Note | null): SelectedN
   if (!note) return null;
 
   const staff = note.beat.voice.bar.staff;
+  const isPerc = Boolean(staff.isPercussion || staff.track.isPercussion);
   return {
-    fret: note.fret,
+    fret: Number.isFinite(note.fret) ? note.fret : 0,
     isDead: note.isDead,
     string: note.string,
     stringCount: staff.tuning.length,
-    isStringed: staff.isStringed,
+    isStringed: staff.isStringed && !isPerc,
     vibrato: note.vibrato !== alphaTab.model.VibratoType.None,
     bend: note.bendType !== alphaTab.model.BendType.None || note.hasBend,
-    slide: note.slideOutType !== alphaTab.model.SlideOutType.None || !!note.slideTarget,
+    slide:
+      note.slideOutType !== alphaTab.model.SlideOutType.None ||
+      note.slideInType !== alphaTab.model.SlideInType.None ||
+      !!note.slideTarget,
     harmonic: note.harmonicType !== alphaTab.model.HarmonicType.None,
     tap: note.isLeftHandTapped,
     grace: note.beat.graceType !== alphaTab.model.GraceType.None,
@@ -764,10 +841,31 @@ const createSelectedNoteSnapshot = (note: alphaTab.model.Note | null): SelectedN
   };
 };
 
+const createNoteDetailSnapshot = (note: alphaTab.model.Note | null): NoteDetailSnapshot | null => {
+  if (!note) return null;
+  const staff = note.beat.voice.bar.staff;
+  const isPerc = Boolean(staff.isPercussion || staff.track.isPercussion);
+  return {
+    isStringed: staff.isStringed && !isPerc,
+    isPercussion: isPerc,
+    vibrato: note.vibrato,
+    bendType: note.bendType,
+    bendPoints: note.bendPoints ? note.bendPoints.map(p => ({ offset: p.offset, value: p.value })) : [],
+    harmonicType: note.harmonicType,
+    harmonicValue: note.harmonicValue,
+    slideInType: note.slideInType,
+    slideOutType: note.slideOutType,
+    isGhost: note.isGhost,
+    isStaccato: note.isStaccato,
+    accentuated: note.accentuated
+  };
+};
+
 const createSelectedBeatSnapshot = (beat: alphaTab.model.Beat | null): SelectedBeatSnapshot | null => {
   if (!beat) return null;
 
   const staff = beat.voice.bar.staff;
+  const isPerc = Boolean(staff.isPercussion || staff.track.isPercussion);
   return {
     duration: beat.duration,
     dots: beat.dots,
@@ -776,7 +874,8 @@ const createSelectedBeatSnapshot = (beat: alphaTab.model.Beat | null): SelectedB
     noteCount: beat.notes.length,
     beatCountInVoice: beat.voice.beats.length,
     barNumber: beat.voice.bar.index + 1,
-    isStringed: staff.isStringed && !staff.isPercussion
+    isStringed: staff.isStringed && !isPerc,
+    isPercussion: isPerc
   };
 };
 
@@ -786,6 +885,7 @@ const clearNoteSlide = (note: alphaTab.model.Note) => {
   }
   note.slideTarget = null;
   note.slideOutType = alphaTab.model.SlideOutType.None;
+  note.slideInType = alphaTab.model.SlideInType.None;
 };
 
 const clearNoteTie = (note: alphaTab.model.Note) => {
@@ -918,8 +1018,10 @@ function App() {
   const deleteTrackDialogRef = useRef<HTMLDialogElement>(null);
   const addTrackDialogRef = useRef<HTMLDialogElement>(null);
   const [tooltipPortal, setTooltipPortal] = useState<HTMLDivElement | null>(null);
+  const practicePopoverId = useId();
   const editorRef = useRef<AlphaTabEditorRef>(null);
   const timelineRef = useRef<TimelineViewRef>(null);
+  const fretboardRef = useRef<FretboardViewRef>(null);
   const playlistIdRef = useRef(0);
   const currentTickRef = useRef(0);
   const panReloadTimerRef = useRef<number | null>(null);
@@ -930,6 +1032,10 @@ function App() {
     source: unknown;
     fallbackTitle?: string;
   } | null>(null);
+  const undoStackRef = useRef<ScoreHistoryEntry[]>([]);
+  const redoStackRef = useRef<ScoreHistoryEntry[]>([]);
+  const pendingHistoryRestoreRef = useRef<ScoreHistoryEntry | null>(null);
+  const clipboardRef = useRef<ScoreClipboardData | null>(null);
 
   const [score, setScore] = useState<alphaTab.model.Score | null>(null);
   const [appView, setAppView] = useState<'main' | 'preferences'>('main');
@@ -956,7 +1062,9 @@ function App() {
     previousStyle: alphaTab.model.BeatStyle | undefined;
   } | null>(null);
   const [selectedNote, setSelectedNoteSnapshot] = useState<SelectedNoteSnapshot | null>(null);
+  const [selectedNoteDetail, setSelectedNoteDetail] = useState<NoteDetailSnapshot | null>(null);
   const [selectedBeat, setSelectedBeatSnapshot] = useState<SelectedBeatSnapshot | null>(null);
+  const [selectedBeatModel, setSelectedBeatModel] = useState<alphaTab.model.Beat | null>(null);
   const selectedTabCellRef = useRef<TabCellSelection | null>(null);
   const [selectedTabCell, setSelectedTabCellState] = useState<TabCellSelection | null>(null);
   const pendingFretInputRef = useRef<{
@@ -992,7 +1100,29 @@ function App() {
   const [newTrackInstrumentId, setNewTrackInstrumentId] = useState<string>(DEFAULT_TRACK_INSTRUMENT_ID);
   const [newTrackName, setNewTrackName] = useState('');
   const [isNewTrackNameCustomized, setIsNewTrackNameCustomized] = useState(false);
-  const [collapsedSidebarSections, setCollapsedSidebarSections] = useState<Partial<Record<SidebarSectionId, boolean>>>({});
+  const [collapsedSidebarSections, setCollapsedSidebarSections] = useState<Partial<Record<SidebarSectionId, boolean>>>({
+    bar: true
+  });
+  const [historyMeta, setHistoryMeta] = useState<{ undoLabel: string | null; redoLabel: string | null }>({
+    undoLabel: null,
+    redoLabel: null
+  });
+  const [clipboard, setClipboard] = useState<ScoreClipboardData | null>(null);
+  const [isLoopEnabled, setIsLoopEnabled] = useState(false);
+  const [loopBarRange, setLoopBarRange] = useState<{ startBar: number; endBar: number } | null>(null);
+  const [masterVolumePercent, setMasterVolumePercent] = useState(100);
+  const [globalTransposeSemitones, setGlobalTransposeSemitones] = useState(0);
+  const [showFretboard, setShowFretboard] = useState(false);
+  const [currentBarIndex, setCurrentBarIndex] = useState(0);
+  const [speedTrainer, setSpeedTrainer] = useState<SpeedTrainerState>({
+    enabled: false,
+    startPercent: 70,
+    targetPercent: 100,
+    stepPercent: 5,
+    loopsPerStep: 2,
+    currentPercent: 70,
+    completedLoopsInStep: 0
+  });
 
   // Draft values for numeric inputs so typing multi-digit numbers doesn't clamp on the first digit
   const [tempoDraft, setTempoDraft] = useState<string | null>(null);
@@ -1002,7 +1132,10 @@ function App() {
   const [metadataDraft, setMetadataDraft] = useState<ScoreMetadata>(EMPTY_SCORE_METADATA);
   const [metadataSaveNotice, setMetadataSaveNotice] = useState('');
 
-  const barTiming = useMemo(() => computeBarTiming(score), [score]);
+  const barTiming = useMemo(() => {
+    void scoreEditRevision;
+    return computeBarTiming(score);
+  }, [score, scoreEditRevision]);
 
   const orderedTracks = useMemo(() => {
     void trackNameRevision;
@@ -1023,16 +1156,50 @@ function App() {
 
   const songChords = useMemo(() => {
     void trackNameRevision;
+    void scoreEditRevision;
     return extractChordsFromScore(score, barTiming.barStartTicks);
-  }, [score, barTiming.barStartTicks, trackNameRevision]);
+  }, [score, barTiming.barStartTicks, trackNameRevision, scoreEditRevision]);
 
   const chordCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    songChords.forEach(chord => counts.set(chord.name, (counts.get(chord.name) || 0) + 1));
-    return Array.from(counts.entries())
-      .map(([name, count]) => ({ name, count }))
+    const grouped = new Map<string, { count: number; shape: ChordDiagramShape | null }>();
+    songChords.forEach(chord => {
+      const existing = grouped.get(chord.name);
+      if (existing) {
+        existing.count += 1;
+        if ((!existing.shape || existing.shape.isFallbackVoicing) && chord.chordObj) {
+          const better = resolveChordDiagramShape(chord.name, chord.chordObj);
+          if (better && !better.isFallbackVoicing) {
+            existing.shape = better;
+          }
+        }
+      } else {
+        grouped.set(chord.name, {
+          count: 1,
+          shape: resolveChordDiagramShape(chord.name, chord.chordObj)
+        });
+      }
+    });
+    return Array.from(grouped.entries())
+      .map(([name, info]) => ({ name, count: info.count, shape: info.shape }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [songChords]);
+
+  const effectiveLoopTicks = useMemo(() => {
+    if (!score || !loopBarRange || barTiming.barStartTicks.length === 0) return null;
+    const totalBars = score.masterBars.length;
+    if (totalBars === 0) return null;
+    const s = Math.max(0, Math.min(totalBars - 1, loopBarRange.startBar));
+    const e = Math.max(s, Math.min(totalBars - 1, loopBarRange.endBar));
+    const startTick = barTiming.barStartTicks[s] ?? 0;
+    const rawEndTick = e + 1 < barTiming.barStartTicks.length
+      ? barTiming.barStartTicks[e + 1]
+      : barTiming.totalTicks;
+    if (rawEndTick <= startTick) return null;
+    // Match alphaTab's built-in selection range (end - 50 ticks) so the loop wraps cleanly
+    // before the following bar's downbeat and doesn't highlight the next bar's first beat.
+    const endTick = Math.max(startTick + 1, rawEndTick - 50);
+    return { startTick, endTick };
+  }, [score, loopBarRange, barTiming]);
 
   const stateRef = useRef({
     score,
@@ -1047,10 +1214,17 @@ function App() {
     playlistLength: playlist.length,
     selectionMode,
     activeTracks,
+    focusedTrackIndex,
+    trackSettings,
     orderedTracks,
     trackOrder,
     draggedTrackIndex,
-    trackDropIndex
+    trackDropIndex,
+    isLoopEnabled,
+    loopBarRange,
+    effectiveLoopTicks,
+    speedTrainer,
+    currentBarIndex
   });
 
   useLayoutEffect(() => {
@@ -1067,10 +1241,17 @@ function App() {
       playlistLength: playlist.length,
       selectionMode,
       activeTracks,
+      focusedTrackIndex,
+      trackSettings,
       orderedTracks,
       trackOrder,
       draggedTrackIndex,
-      trackDropIndex
+      trackDropIndex,
+      isLoopEnabled,
+      loopBarRange,
+      effectiveLoopTicks,
+      speedTrainer,
+      currentBarIndex
     };
   });
 
@@ -1225,7 +1406,12 @@ function App() {
     selectedBeatRef.current = nextBeat;
     setFretDraft(null);
     setSelectedNoteSnapshot(createSelectedNoteSnapshot(note));
+    setSelectedNoteDetail(createNoteDetailSnapshot(note));
     setSelectedBeatSnapshot(createSelectedBeatSnapshot(nextBeat));
+    setSelectedBeatModel(nextBeat);
+    if (nextBeat) {
+      setCurrentBarIndex(nextBeat.voice.bar.index);
+    }
     syncSelectedElementStyles(note, nextBeat, options);
   }, [syncSelectedElementStyles]);
 
@@ -1330,6 +1516,144 @@ function App() {
     );
   };
 
+  const loopStartTick = loopBarRange && effectiveLoopTicks ? effectiveLoopTicks.startTick : null;
+  const loopEndTick = loopBarRange && effectiveLoopTicks ? effectiveLoopTicks.endTick : null;
+  useEffect(() => {
+    editorRef.current?.setLoopRange(
+      loopStartTick !== null && loopEndTick !== null
+        ? { startTick: loopStartTick, endTick: loopEndTick }
+        : null,
+      isLoopEnabled
+    );
+  }, [loopStartTick, loopEndTick, isLoopEnabled]);
+
+  const syncHistoryMeta = useCallback(() => {
+    const undoTop = undoStackRef.current[undoStackRef.current.length - 1];
+    const redoTop = redoStackRef.current[redoStackRef.current.length - 1];
+    setHistoryMeta({
+      undoLabel: undoTop ? undoTop.label : null,
+      redoLabel: redoTop ? redoTop.label : null
+    });
+  }, []);
+
+  const temporarilyStripSelectionStyles = useCallback(() => {
+    const styledNote = styledSelectedNoteRef.current;
+    const styledBeat = styledSelectedBeatRef.current;
+    const activeNoteStyle = styledNote ? styledNote.note.style : undefined;
+    const activeBeatStyle = styledBeat ? styledBeat.beat.style : undefined;
+
+    if (styledNote) {
+      styledNote.note.style = styledNote.previousStyle;
+    }
+    if (styledBeat) {
+      styledBeat.beat.style = styledBeat.previousStyle;
+    }
+
+    return () => {
+      if (styledNote) {
+        styledNote.note.style = activeNoteStyle;
+      }
+      if (styledBeat) {
+        styledBeat.beat.style = activeBeatStyle;
+      }
+    };
+  }, []);
+
+  const captureHistoryEntry = useCallback((label: string, mergeKey?: string): ScoreHistoryEntry | null => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return null;
+
+    const clonedTrackSettings: Record<number, TrackSettings> = {};
+    for (const [k, v] of Object.entries(stateRef.current.trackSettings)) {
+      clonedTrackSettings[Number(k)] = { ...v };
+    }
+
+    return {
+      label,
+      serializedScore: serializeScoreCleanly(curScore, temporarilyStripSelectionStyles),
+      trackOrder: [...stateRef.current.trackOrder],
+      activeTracks: [...stateRef.current.activeTracks],
+      focusedTrackIndex: stateRef.current.focusedTrackIndex,
+      trackSettings: clonedTrackSettings,
+      cursor: serializeSelectionCursor(
+        selectedBeatRef.current,
+        selectedNoteRef.current,
+        selectedTabCellRef.current?.string ?? null
+      ),
+      tickPosition: currentTickRef.current,
+      timestamp: Date.now(),
+      mergeKey
+    };
+  }, [temporarilyStripSelectionStyles]);
+
+  const recordUndoSnapshot = useCallback((label: string, mergeKey?: string) => {
+    const now = Date.now();
+    const stack = undoStackRef.current;
+    const top = stack[stack.length - 1];
+
+    if (mergeKey && top && top.mergeKey === mergeKey && now - top.timestamp <= HISTORY_MERGE_WINDOW_MS) {
+      top.timestamp = now;
+      redoStackRef.current = [];
+      syncHistoryMeta();
+      return;
+    }
+
+    const snapshot = captureHistoryEntry(label, mergeKey);
+    if (!snapshot) return;
+
+    stack.push(snapshot);
+    if (stack.length > MAX_HISTORY_ENTRIES) {
+      stack.splice(0, stack.length - MAX_HISTORY_ENTRIES);
+    }
+    redoStackRef.current = [];
+    syncHistoryMeta();
+  }, [captureHistoryEntry, syncHistoryMeta]);
+
+  const restoreHistoryEntry = useCallback((targetEntry: ScoreHistoryEntry) => {
+    const api = editorRef.current?.api;
+    const curScore = stateRef.current.score;
+    if (!api || !curScore) return;
+
+    clearPendingFretInput();
+    styledSelectedNoteRef.current = null;
+    styledSelectedBeatRef.current = null;
+
+    const restoredScore = deserializeScoreSnapshot(
+      targetEntry.serializedScore,
+      api.settings,
+      curScore.backingTrack
+    );
+
+    pendingHistoryRestoreRef.current = targetEntry;
+    const tracksToRender = targetEntry.activeTracks.length > 0 ? targetEntry.activeTracks : [0];
+    editorRef.current?.loadScore(restoredScore, tracksToRender);
+  }, [clearPendingFretInput]);
+
+  const handleUndo = useCallback(() => {
+    const stack = undoStackRef.current;
+    if (stack.length === 0 || !stateRef.current.score) return;
+
+    const target = stack.pop()!;
+    const currentSnapshot = captureHistoryEntry(target.label);
+    if (currentSnapshot) {
+      redoStackRef.current.push(currentSnapshot);
+    }
+    syncHistoryMeta();
+    restoreHistoryEntry(target);
+  }, [captureHistoryEntry, restoreHistoryEntry, syncHistoryMeta]);
+
+  const handleRedo = useCallback(() => {
+    const stack = redoStackRef.current;
+    if (stack.length === 0 || !stateRef.current.score) return;
+
+    const target = stack.pop()!;
+    const currentSnapshot = captureHistoryEntry(target.label);
+    if (currentSnapshot) {
+      undoStackRef.current.push(currentSnapshot);
+    }
+    syncHistoryMeta();
+    restoreHistoryEntry(target);
+  }, [captureHistoryEntry, restoreHistoryEntry, syncHistoryMeta]);
   // Single authoritative render effect for active tracks — avoids double/triple alphaTab renders
   useEffect(() => {
     if (!score || !editorRef.current || activeTracks.length === 0) return;
@@ -1387,6 +1711,70 @@ function App() {
       defaultTrackType: curDefaultTrackType,
       playlistLength
     } = stateRef.current;
+
+    const historyRestore = pendingHistoryRestoreRef.current;
+    if (historyRestore) {
+      pendingHistoryRestoreRef.current = null;
+      editorRef.current?.applyDisplaySettings({
+        showStandardNotation: curShowNotation,
+        showTablature: curShowTab,
+        rhythmMode: getRhythmModeForSettings(curShowNotation, curShowTab, curShowDurations),
+        render: false
+      });
+
+      loadedScore.tracks.forEach(track => {
+        const ts = historyRestore.trackSettings[track.index];
+        if (ts) {
+          track.playbackInfo.volume = Math.max(0, Math.min(MAX_TRACK_VOLUME, ts.volume));
+          track.playbackInfo.balance = panToBalance(ts.pan);
+          track.playbackInfo.isMute = ts.mute;
+          track.playbackInfo.isSolo = ts.solo;
+        }
+      });
+
+      lastRenderedRef.current = null;
+      const restoredMetadata = extractScoreMetadata(loadedScore);
+      setSavedMetadata(restoredMetadata);
+      setMetadataDraft(restoredMetadata);
+      setScore(loadedScore);
+      setTrackLyrics(extractLyricsFromScore(loadedScore));
+      setTrackOrder(historyRestore.trackOrder);
+      setActiveTracks(historyRestore.activeTracks);
+      setFocusedTrackIndex(historyRestore.focusedTrackIndex);
+      setTuningTrackOverride(null);
+      setTrackSettings(historyRestore.trackSettings);
+      setTrackNameRevision(r => r + 1);
+      setScoreEditRevision(r => r + 1);
+
+      setPlaylist(prev => prev.map(item => (
+        item.id === activePlaylistId
+          ? {
+              ...item,
+              title: restoredMetadata.title || item.title,
+              artist: restoredMetadata.artist || 'Unknown Artist',
+              album: restoredMetadata.album,
+              source: loadedScore,
+              trackCount: loadedScore.tracks.length
+            }
+          : item
+      )));
+
+      const resolved = resolveSelectionCursor(loadedScore, historyRestore.cursor);
+      selectTabCell(resolved.beat, resolved.string, resolved.note, { render: false });
+
+      currentTickRef.current = historyRestore.tickPosition;
+      timelineRef.current?.updateTick(historyRestore.tickPosition);
+      editorRef.current?.seekToTick(historyRestore.tickPosition, { scrollToCursor: false });
+      return;
+    }
+
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    syncHistoryMeta();
+    setLoopBarRange(null);
+    setIsLoopEnabled(false);
+    setCurrentBarIndex(0);
+    fretboardRef.current?.clearPlaybackBeats();
 
     const playlistLoad = pendingPlaylistLoadRef.current;
     const playlistId = playlistLoad?.id || `song-${playlistIdRef.current += 1}`;
@@ -1461,7 +1849,7 @@ function App() {
       };
     });
     setTrackSettings(initialSettings);
-  }, [selectTabCell]);
+  }, [activePlaylistId, selectTabCell, syncHistoryMeta]);
 
   const switchPlaylistSong = (song: PlaylistSong) => {
     if (song.id === activePlaylistId) return;
@@ -1509,6 +1897,13 @@ function App() {
       setPlaybackSpeed(1);
       setTempoDraft(null);
       setPlaybackTime({ currentTime: 0, endTime: 0, tempo: 0 });
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      syncHistoryMeta();
+      setLoopBarRange(null);
+      setIsLoopEnabled(false);
+      setCurrentBarIndex(0);
+      fretboardRef.current?.clearPlaybackBeats();
     }
   };
 
@@ -1582,6 +1977,11 @@ function App() {
     currentTickRef.current = tick;
     timelineRef.current?.updateTick(tick);
 
+    const barStartTicks = stateRef.current.barTiming.barStartTicks;
+    if (barStartTicks.length > 0) {
+      setCurrentBarIndex(findBarIndexAtTick(barStartTicks, tick));
+    }
+
     const nextTempo = Math.round(getFileTempoAtTick(tick) * stateRef.current.playbackSpeed);
     setPlaybackTime(prev => (
       prev.tempo === nextTempo ? prev : { ...prev, tempo: nextTempo }
@@ -1626,7 +2026,9 @@ function App() {
     editorRef.current?.reloadMidi(true);
     setScoreEditRevision(revision => revision + 1);
     setSelectedNoteSnapshot(createSelectedNoteSnapshot(selectedNoteRef.current));
+    setSelectedNoteDetail(createNoteDetailSnapshot(selectedNoteRef.current));
     setSelectedBeatSnapshot(createSelectedBeatSnapshot(selectedBeatRef.current));
+    setSelectedBeatModel(selectedBeatRef.current);
   }, [syncSelectedElementStyles]);
 
   const applyFretToSelectedCell = useCallback((fret: number, isDead: boolean) => {
@@ -1645,20 +2047,25 @@ function App() {
       let note = beat.notes.find(n => n.string === string) ?? null;
 
       if (note) {
+        if (isDead && note.isDead && !note.isTieDestination) {
+          setSelectedNote(note, { beat });
+          return;
+        }
+        if (!isDead && !note.isDead && note.fret === clampedFret) {
+          setSelectedNote(note, { beat });
+          return;
+        }
+      }
+
+      recordUndoSnapshot('Edit fret', `fret:${beat.voice.bar.index}:${beat.index}:${string}`);
+
+      if (note) {
         if (isDead) {
           if (note.isTieDestination) {
             clearNoteTie(note);
           }
-          if (note.isDead) {
-            setSelectedNote(note, { beat });
-            return;
-          }
           note.isDead = true;
         } else {
-          if (!note.isDead && note.fret === clampedFret) {
-            setSelectedNote(note, { beat });
-            return;
-          }
           note.isDead = false;
           note.fret = clampedFret;
         }
@@ -1681,20 +2088,22 @@ function App() {
     const note = selectedNoteRef.current;
     if (!note) return;
     if (isDead) {
+      if (note.isDead && !note.isTieDestination) return;
+      recordUndoSnapshot('Toggle dead note');
       if (note.isTieDestination) {
         clearNoteTie(note);
       }
-      if (note.isDead) return;
       note.isDead = true;
     } else {
       const clampedFret = Math.max(MIN_FRET, Math.min(MAX_FRET, Math.round(fret)));
       if (!note.isDead && note.fret === clampedFret) return;
+      recordUndoSnapshot('Edit fret', `fret-note:${note.id}`);
       note.isDead = false;
       note.fret = clampedFret;
     }
     setFretDraft(null);
     rerenderEditedNote(note.beat.voice.bar.index);
-  }, [rerenderEditedNote, setSelectedNote]);
+  }, [recordUndoSnapshot, rerenderEditedNote, setSelectedNote]);
 
   const deleteNoteAtSelectedCell = useCallback(() => {
     const api = editorRef.current?.api;
@@ -1706,6 +2115,7 @@ function App() {
       : selectedNoteRef.current;
     if (!note) return;
 
+    recordUndoSnapshot('Delete note');
     const beat = note.beat;
     syncSelectedElementStyles(null, beat, { render: false });
     clearNoteLinks(note);
@@ -1718,7 +2128,7 @@ function App() {
     selectedBeatRef.current = beat;
     setFretDraft(null);
     rerenderEditedNote(beat.voice.bar.index);
-  }, [rerenderEditedNote, syncSelectedElementStyles]);
+  }, [recordUndoSnapshot, rerenderEditedNote, syncSelectedElementStyles]);
 
   const updateBeatDuration = useCallback((duration: alphaTab.model.Duration) => {
     const beat = selectedBeatRef.current;
@@ -1726,10 +2136,11 @@ function App() {
     clearPendingFretInput();
     if (beat.duration === duration && !beat.isEmpty) return;
 
+    recordUndoSnapshot('Change duration');
     beat.duration = duration;
     beat.isEmpty = false;
     rerenderEditedNote(beat.voice.bar.index);
-  }, [clearPendingFretInput, rerenderEditedNote]);
+  }, [clearPendingFretInput, recordUndoSnapshot, rerenderEditedNote]);
 
   const stepBeatDuration = useCallback((stepDirection: -1 | 1) => {
     const beat = selectedBeatRef.current;
@@ -1749,16 +2160,18 @@ function App() {
     if (!beat || !editorRef.current?.api) return;
     clearPendingFretInput();
 
+    recordUndoSnapshot('Toggle dotted duration');
     beat.dots = beat.dots === dotCount ? 0 : dotCount;
     beat.isEmpty = false;
     rerenderEditedNote(beat.voice.bar.index);
-  }, [clearPendingFretInput, rerenderEditedNote]);
+  }, [clearPendingFretInput, recordUndoSnapshot, rerenderEditedNote]);
 
   const toggleBeatTriplet = useCallback(() => {
     const beat = selectedBeatRef.current;
     if (!beat || !editorRef.current?.api) return;
     clearPendingFretInput();
 
+    recordUndoSnapshot('Toggle triplet');
     const isCurrentlyTriplet = beat.tupletNumerator === 3 && beat.tupletDenominator === 2;
     if (isCurrentlyTriplet) {
       beat.tupletNumerator = -1;
@@ -1770,7 +2183,7 @@ function App() {
     syncVoiceBeatMetadata(beat.voice);
     beat.isEmpty = false;
     rerenderEditedNote(beat.voice.bar.index);
-  }, [clearPendingFretInput, rerenderEditedNote]);
+  }, [clearPendingFretInput, recordUndoSnapshot, rerenderEditedNote]);
 
   const convertBeatToRest = useCallback(() => {
     const beat = selectedBeatRef.current;
@@ -1781,6 +2194,7 @@ function App() {
       return;
     }
 
+    recordUndoSnapshot('Convert to rest');
     syncSelectedElementStyles(null, null, { render: false });
     for (const existingNote of [...beat.notes]) {
       clearNoteLinks(existingNote);
@@ -1792,13 +2206,14 @@ function App() {
     selectedBeatRef.current = beat;
     setFretDraft(null);
     rerenderEditedNote(beat.voice.bar.index);
-  }, [clearPendingFretInput, rerenderEditedNote, syncSelectedElementStyles]);
+  }, [clearPendingFretInput, recordUndoSnapshot, rerenderEditedNote, syncSelectedElementStyles]);
 
   const insertRestBeat = useCallback(() => {
     const beat = selectedBeatRef.current;
     if (!beat || !editorRef.current?.api) return;
     clearPendingFretInput();
 
+    recordUndoSnapshot('Insert rest');
     const voice = beat.voice;
     const newBeat = new alphaTab.model.Beat();
     newBeat.duration = beat.duration === alphaTab.model.Duration.Whole
@@ -1827,13 +2242,14 @@ function App() {
 
     rerenderEditedNote(voice.bar.index);
     onSeek(getBeatPlaybackTick(newBeat, stateRef.current.barTiming.barStartTicks), { scrollToCursor: false });
-  }, [clearPendingFretInput, onSeek, rerenderEditedNote, setSelectedTabCell]);
+  }, [clearPendingFretInput, onSeek, recordUndoSnapshot, rerenderEditedNote, setSelectedTabCell]);
 
   const removeSelectedBeat = useCallback(() => {
     const beat = selectedBeatRef.current;
     if (!beat || !editorRef.current?.api) return;
     clearPendingFretInput();
 
+    recordUndoSnapshot('Remove beat');
     const voice = beat.voice;
     if (voice.beats.length <= 1) {
       syncSelectedElementStyles(null, null, { render: false });
@@ -1886,7 +2302,7 @@ function App() {
 
     rerenderEditedNote(voice.bar.index);
     onSeek(getBeatPlaybackTick(nextBeat, stateRef.current.barTiming.barStartTicks), { scrollToCursor: false });
-  }, [clearPendingFretInput, onSeek, rerenderEditedNote, setSelectedTabCell, syncSelectedElementStyles]);
+  }, [clearPendingFretInput, onSeek, recordUndoSnapshot, rerenderEditedNote, setSelectedTabCell, syncSelectedElementStyles]);
 
   const onTabCellSelect = useCallback((event: TabCellClickEvent) => {
     const clickedTrackIndex = event.beat.voice.bar.staff.track.index;
@@ -1957,11 +2373,324 @@ function App() {
     onSeek(nextItem.tick);
   }, [onSeek, setSelectedNote]);
 
+  const handleStepNonStringBeat = useCallback((direction: -1 | 1) => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    const nextBeat = findAdjacentBeatInStaff(beat, direction);
+    if (!nextBeat) return;
+    selectTabCell(nextBeat, null);
+    onSeek(getBeatPlaybackTick(nextBeat, stateRef.current.barTiming.barStartTicks));
+  }, [onSeek, selectTabCell]);
+
+  const handleCopyBeat = useCallback(() => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    const data = createBeatClipboard(beat);
+    clipboardRef.current = data;
+    setClipboard(data);
+  }, []);
+
+  const handleCutBeat = useCallback(() => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    const data = createBeatClipboard(beat);
+    clipboardRef.current = data;
+    setClipboard(data);
+    convertBeatToRest();
+  }, [convertBeatToRest]);
+
+  const handleCopyBar = useCallback(() => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const activeBeat = selectedBeatRef.current;
+    const targetTrack =
+      (activeBeat ? activeBeat.voice.bar.staff.track : null) ??
+      curScore.tracks.find(t => t.index === stateRef.current.focusedTrackIndex) ??
+      curScore.tracks.find(t => stateRef.current.activeTracks.includes(t.index)) ??
+      curScore.tracks[0];
+    const barIdx = activeBeat ? activeBeat.voice.bar.index : stateRef.current.currentBarIndex;
+    const bar = targetTrack?.staves[0]?.bars[barIdx] ?? null;
+    if (!bar) return;
+
+    const data = createBarClipboard(bar);
+    clipboardRef.current = data;
+    setClipboard(data);
+  }, []);
+
+  const handlePaste = useCallback(() => {
+    const data = clipboardRef.current;
+    const api = editorRef.current?.api;
+    const curScore = stateRef.current.score;
+    if (!data || !api || !curScore) return;
+
+    if (data.kind === 'beat') {
+      const targetBeat = selectedBeatRef.current;
+      if (!targetBeat) return;
+      recordUndoSnapshot('Paste beat');
+      syncSelectedElementStyles(null, null, { render: false });
+      applyClipboardBeatToTarget(data.beat, targetBeat, clearNoteLinks);
+      const staff = targetBeat.voice.bar.staff;
+      const cellStr = selectedTabCellRef.current?.string ?? null;
+      if (staff.isStringed && !staff.isPercussion && cellStr !== null) {
+        selectedNoteRef.current = targetBeat.notes.find(n => n.string === cellStr) ?? targetBeat.notes[0] ?? null;
+      } else {
+        selectedNoteRef.current = targetBeat.notes[0] ?? null;
+      }
+      selectedBeatRef.current = targetBeat;
+      setFretDraft(null);
+      rerenderEditedNote(targetBeat.voice.bar.index);
+      return;
+    }
+
+    // Paste bar
+    const activeBeat = selectedBeatRef.current;
+    const targetTrack =
+      (activeBeat ? activeBeat.voice.bar.staff.track : null) ??
+      curScore.tracks.find(t => t.index === stateRef.current.focusedTrackIndex) ??
+      curScore.tracks.find(t => stateRef.current.activeTracks.includes(t.index)) ??
+      curScore.tracks[0];
+    const barIdx = activeBeat ? activeBeat.voice.bar.index : stateRef.current.currentBarIndex;
+    const targetBar = targetTrack?.staves[0]?.bars[barIdx] ?? null;
+    if (!targetBar) return;
+
+    recordUndoSnapshot('Paste bar');
+    syncSelectedElementStyles(null, null, { render: false });
+    const firstBeat = applyClipboardBarToTarget(data.beats, targetBar, clearNoteLinks);
+    const staff = targetBar.staff;
+    const isEditableStringed = staff.isStringed && !staff.isPercussion && staff.tuning.length > 0;
+    const targetStr = isEditableStringed
+      ? Math.max(1, Math.min(staff.tuning.length, selectedTabCellRef.current?.string ?? staff.tuning.length))
+      : null;
+
+    if (firstBeat && targetStr !== null) {
+      setSelectedTabCell({ beat: firstBeat, string: targetStr });
+      selectedNoteRef.current = firstBeat.notes.find(n => n.string === targetStr) ?? null;
+      selectedBeatRef.current = firstBeat;
+    } else {
+      setSelectedTabCell(null);
+      selectedNoteRef.current = firstBeat?.notes[0] ?? null;
+      selectedBeatRef.current = firstBeat;
+    }
+    setFretDraft(null);
+    rerenderEditedNote(targetBar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote, setSelectedTabCell, syncSelectedElementStyles]);
+
+  const handleLoopBarRangeChange = useCallback((
+    range: { startBar: number; endBar: number } | null,
+    enableLoop?: boolean
+  ) => {
+    setLoopBarRange(prev => {
+      if (!range) return null;
+      if (prev && prev.startBar === range.startBar && prev.endBar === range.endBar) {
+        return prev;
+      }
+      return range;
+    });
+    if (enableLoop !== undefined) {
+      setIsLoopEnabled(enableLoop);
+    }
+    if (range && enableLoop) {
+      const startTick = stateRef.current.barTiming.barStartTicks[range.startBar] ?? 0;
+      const endBar = range.endBar;
+      const endTick = endBar + 1 < stateRef.current.barTiming.barStartTicks.length
+        ? stateRef.current.barTiming.barStartTicks[endBar + 1]
+        : stateRef.current.barTiming.totalTicks;
+      if (currentTickRef.current < startTick || currentTickRef.current >= endTick) {
+        onSeek(startTick, { scrollToCursor: false });
+      }
+    }
+  }, [onSeek]);
+
+  const toggleLoop = useCallback(() => {
+    if (!stateRef.current.score) return;
+    setIsLoopEnabled(prev => !prev);
+  }, []);
+
+  const setLoopStartAtCurrent = useCallback(() => {
+    const curScore = stateRef.current.score;
+    if (!curScore || curScore.masterBars.length === 0) return;
+    const barIdx = selectedBeatRef.current
+      ? selectedBeatRef.current.voice.bar.index
+      : findBarIndexAtTick(stateRef.current.barTiming.barStartTicks, currentTickRef.current);
+    setLoopBarRange(prev => {
+      const nextEnd = prev ? Math.max(barIdx, prev.endBar) : Math.min(curScore.masterBars.length - 1, barIdx + 3);
+      return { startBar: barIdx, endBar: nextEnd };
+    });
+    setIsLoopEnabled(true);
+  }, []);
+
+  const setLoopEndAtCurrent = useCallback(() => {
+    const curScore = stateRef.current.score;
+    if (!curScore || curScore.masterBars.length === 0) return;
+    const barIdx = selectedBeatRef.current
+      ? selectedBeatRef.current.voice.bar.index
+      : findBarIndexAtTick(stateRef.current.barTiming.barStartTicks, currentTickRef.current);
+    setLoopBarRange(prev => {
+      const nextStart = prev ? Math.min(prev.startBar, barIdx) : 0;
+      return { startBar: nextStart, endBar: barIdx };
+    });
+    setIsLoopEnabled(true);
+  }, []);
+
+  const loopCurrentBar = useCallback(() => {
+    const curScore = stateRef.current.score;
+    if (!curScore || curScore.masterBars.length === 0) return;
+    const barIdx = selectedBeatRef.current
+      ? selectedBeatRef.current.voice.bar.index
+      : findBarIndexAtTick(stateRef.current.barTiming.barStartTicks, currentTickRef.current);
+    handleLoopBarRangeChange({ startBar: barIdx, endBar: barIdx }, true);
+  }, [handleLoopBarRangeChange]);
+
+  const clearLoop = useCallback(() => {
+    setLoopBarRange(null);
+    setIsLoopEnabled(false);
+  }, []);
+
+  const handleSheetPlaybackRangeSelected = useCallback((range: { startTick: number; endTick: number } | null) => {
+    if (!range || stateRef.current.barTiming.barStartTicks.length === 0) return;
+    const { barStartTicks } = stateRef.current.barTiming;
+    const startBar = findBarIndexAtTick(barStartTicks, range.startTick);
+    const endBar = Math.max(startBar, findBarIndexAtTick(barStartTicks, Math.max(range.startTick, range.endTick - 1)));
+    setLoopBarRange(prev => (
+      prev && prev.startBar === startBar && prev.endBar === endBar
+        ? prev
+        : { startBar, endBar }
+    ));
+    setIsLoopEnabled(true);
+  }, []);
+
+  const applyPlaybackSpeedPercent = useCallback((percent: number) => {
+    const speed = Math.max(0.25, Math.min(2.5, percent / 100));
+    setPlaybackSpeed(speed);
+    setTempoDraft(null);
+    editorRef.current?.setPlaybackSpeed(speed);
+    const fileBpm = getFileTempoAtTick(currentTickRef.current);
+    setPlaybackTime(prev => ({ ...prev, tempo: Math.round(fileBpm * speed) }));
+  }, [getFileTempoAtTick]);
+
+  const handleUpdateSpeedTrainer = useCallback((patch: Partial<SpeedTrainerState>) => {
+    setSpeedTrainer(prev => {
+      const next: SpeedTrainerState = { ...prev, ...patch };
+      if (patch.enabled === true && !prev.enabled) {
+        next.currentPercent = next.startPercent;
+        next.completedLoopsInStep = 0;
+        setIsLoopEnabled(true);
+        applyPlaybackSpeedPercent(next.startPercent);
+      } else if (patch.startPercent !== undefined && next.enabled && prev.currentPercent < patch.startPercent) {
+        next.currentPercent = patch.startPercent;
+        applyPlaybackSpeedPercent(patch.startPercent);
+      }
+      return next;
+    });
+  }, [applyPlaybackSpeedPercent]);
+
+  const restartSpeedTrainer = useCallback(() => {
+    const { speedTrainer: curTrainer, effectiveLoopTicks: curLoopTicks } = stateRef.current;
+    setSpeedTrainer(prev => ({
+      ...prev,
+      enabled: true,
+      currentPercent: prev.startPercent,
+      completedLoopsInStep: 0
+    }));
+    setIsLoopEnabled(true);
+    applyPlaybackSpeedPercent(curTrainer.startPercent);
+    onSeek(curLoopTicks ? curLoopTicks.startTick : 0, { scrollToCursor: false });
+  }, [applyPlaybackSpeedPercent, onSeek]);
+
+  const advanceSpeedTrainerOnLoopWrap = useCallback(() => {
+    if (!stateRef.current.isLoopEnabled) return;
+    setSpeedTrainer(prev => {
+      if (!prev.enabled) return prev;
+      const nextCount = prev.completedLoopsInStep + 1;
+      if (nextCount < prev.loopsPerStep) {
+        return { ...prev, completedLoopsInStep: nextCount };
+      }
+      if (prev.currentPercent >= prev.targetPercent) {
+        return { ...prev, completedLoopsInStep: 0 };
+      }
+      const nextPercent = Math.min(prev.targetPercent, prev.currentPercent + prev.stepPercent);
+      applyPlaybackSpeedPercent(nextPercent);
+      return {
+        ...prev,
+        currentPercent: nextPercent,
+        completedLoopsInStep: 0
+      };
+    });
+  }, [applyPlaybackSpeedPercent]);
+
+  const handleMasterVolumeChange = useCallback((percent: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+    setMasterVolumePercent(clamped);
+    editorRef.current?.setMasterVolume(clamped / 100);
+  }, []);
+
+  const handleGlobalTransposeChange = useCallback((semitones: number) => {
+    const clamped = Math.max(-12, Math.min(12, Math.round(semitones)));
+    setGlobalTransposeSemitones(clamped);
+    editorRef.current?.setGlobalTranspose(clamped);
+  }, []);
+
+  const handleActiveBeatsChanged = useCallback((beats: alphaTab.model.Beat[]) => {
+    fretboardRef.current?.updatePlaybackBeats(beats);
+  }, []);
+
+  const handleFretboardClick = useCallback((alphaTabString: number, fret: number) => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    const staff = beat.voice.bar.staff;
+    if (!staff.isStringed || staff.isPercussion) return;
+
+    selectTabCell(beat, alphaTabString, null, { render: false });
+    const existing = beat.notes.find(n => n.string === alphaTabString) ?? null;
+    if (existing && !existing.isDead && existing.fret === fret) {
+      deleteNoteAtSelectedCell();
+    } else {
+      applyFretToSelectedCell(fret, false);
+    }
+  }, [applyFretToSelectedCell, deleteNoteAtSelectedCell, selectTabCell]);
+
   // Bind global keyboard shortcuts once on mount
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (deleteTrackDialogRef.current?.open || addTrackDialogRef.current?.open) return;
       if (isTypingTarget(e.target)) return;
+
+      const isMod = e.ctrlKey || e.metaKey;
+      if (isMod && !e.altKey) {
+        const lower = e.key.toLowerCase();
+        if (lower === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          handleUndo();
+          return;
+        }
+        if (lower === 'y' || (lower === 'z' && e.shiftKey)) {
+          e.preventDefault();
+          handleRedo();
+          return;
+        }
+        if (lower === 'c') {
+          if (e.shiftKey) {
+            e.preventDefault();
+            handleCopyBar();
+            return;
+          }
+          if (selectedBeatRef.current) {
+            e.preventDefault();
+            handleCopyBeat();
+            return;
+          }
+        }
+        if (lower === 'x' && !e.shiftKey && selectedBeatRef.current) {
+          e.preventDefault();
+          handleCutBeat();
+          return;
+        }
+        if (lower === 'v' && !e.shiftKey && clipboardRef.current) {
+          e.preventDefault();
+          handlePaste();
+          return;
+        }
+      }
 
       if (e.code === 'Space') {
         if (!stateRef.current.score) return;
@@ -1971,6 +2700,35 @@ function App() {
       }
 
       if (stateRef.current.appView !== 'main') return;
+
+      if (!isMod && !e.altKey) {
+        if (e.key === 'l' || e.key === 'L') {
+          if (stateRef.current.score) {
+            e.preventDefault();
+            toggleLoop();
+            return;
+          }
+        }
+        if (e.key === '[') {
+          if (stateRef.current.score) {
+            e.preventDefault();
+            setLoopStartAtCurrent();
+            return;
+          }
+        }
+        if (e.key === ']') {
+          if (stateRef.current.score) {
+            e.preventDefault();
+            setLoopEndAtCurrent();
+            return;
+          }
+        }
+        if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          setShowFretboard(v => !v);
+          return;
+        }
+      }
 
       const cell = selectedTabCellRef.current;
       if (cell && stateRef.current.activeTracks.includes(cell.beat.voice.bar.staff.track.index)) {
@@ -2092,6 +2850,18 @@ function App() {
           selectTabCell(null, null);
           return;
         }
+
+        if (!cell && e.code === 'ArrowLeft') {
+          e.preventDefault();
+          handleStepNonStringBeat(-1);
+          return;
+        }
+
+        if (!cell && e.code === 'ArrowRight') {
+          e.preventDefault();
+          handleStepNonStringBeat(1);
+          return;
+        }
       }
 
       if (e.code === 'ArrowLeft' && selectedNoteRef.current) {
@@ -2112,17 +2882,33 @@ function App() {
     clearPendingFretInput,
     convertBeatToRest,
     deleteNoteAtSelectedCell,
+    handleCopyBar,
+    handleCopyBeat,
+    handleCutBeat,
+    handlePaste,
+    handleRedo,
+    handleStepNonStringBeat,
+    handleUndo,
     moveSelectedNoteBy,
     moveTabCursorHorizontal,
     moveTabCursorVertical,
     selectTabCell,
+    setLoopEndAtCurrent,
+    setLoopStartAtCurrent,
     stepBeatDuration,
-    toggleBeatDots
+    toggleBeatDots,
+    toggleLoop
   ]);
 
   const onPositionChanged = useCallback((args: alphaTab.synth.PositionChangedEventArgs) => {
     currentTickRef.current = args.currentTick;
     timelineRef.current?.updateTick(args.currentTick);
+
+    const { barTiming: curBarTiming } = stateRef.current;
+    if (curBarTiming.barStartTicks.length > 0) {
+      const nextBar = findBarIndexAtTick(curBarTiming.barStartTicks, args.currentTick);
+      setCurrentBarIndex(prev => (prev === nextBar ? prev : nextBar));
+    }
 
     const nextCurrentSec = Math.max(0, Math.floor(args.currentTime / 1000));
     const nextEndSec = Math.max(0, Math.floor(args.endTime / 1000));
@@ -2280,9 +3066,10 @@ function App() {
     const trimmedName = nextName.trim();
     if (!track || !trimmedName || track.name === trimmedName) return;
 
+    recordUndoSnapshot('Rename track');
     track.name = trimmedName;
     setTrackNameRevision(revision => revision + 1);
-  }, []);
+  }, [recordUndoSnapshot]);
 
   const handleMetadataFieldChange = (field: MetadataFieldKey, value: string) => {
     if (metadataNoticeTimerRef.current !== null) {
@@ -2305,6 +3092,8 @@ function App() {
     event.preventDefault();
     const curScore = stateRef.current.score;
     if (!curScore || !hasMetadataChanges) return;
+
+    recordUndoSnapshot('Edit song info');
 
     const nextMetadata: ScoreMetadata = {
       title: metadataDraft.title.trim(),
@@ -2383,6 +3172,8 @@ function App() {
     const api = editorRef.current?.api;
     if (!curScore || !api) return;
 
+    recordUndoSnapshot('Add track');
+
     const preset = getTrackInstrumentPresetById(instrumentId)
       ?? getTrackInstrumentPresetById(DEFAULT_TRACK_INSTRUMENT_ID)!;
 
@@ -2458,7 +3249,7 @@ function App() {
     if (!stateRef.current.isPlaying) {
       editorRef.current?.reloadMidi(true);
     }
-  }, [activePlaylistId]);
+  }, [activePlaylistId, recordUndoSnapshot]);
 
   const changeTrackInstrument = useCallback((trackIndex: number, instrumentId: string) => {
     const curScore = stateRef.current.score;
@@ -2468,6 +3259,8 @@ function App() {
 
     const track = curScore.tracks.find(item => item.index === trackIndex);
     if (!track) return;
+
+    recordUndoSnapshot('Change instrument');
 
     applyInstrumentPresetToTrack(curScore, track, preset, {
       showStandardNotation: stateRef.current.showStandardNotation,
@@ -2496,7 +3289,7 @@ function App() {
     setTrackNameRevision(revision => revision + 1);
     setScoreEditRevision(revision => revision + 1);
     editorRef.current?.reloadMidi(true);
-  }, [selectTabCell]);
+  }, [recordUndoSnapshot, selectTabCell]);
 
   const applyTrackTuning = useCallback((
     trackIndex: number,
@@ -2509,6 +3302,8 @@ function App() {
 
     const track = curScore.tracks.find(item => item.index === trackIndex);
     if (!track || track.isPercussion) return;
+
+    recordUndoSnapshot('Change tuning', `tuning:${trackIndex}`);
 
     const clampedTunings = nextTunings.map(midi =>
       Math.max(MIN_TUNING_MIDI, Math.min(MAX_TUNING_MIDI, Math.round(midi)))
@@ -2539,6 +3334,7 @@ function App() {
     } else if (selectedNoteRef.current?.beat.voice.bar.staff.track === track) {
       setSelectedNoteSnapshot(createSelectedNoteSnapshot(selectedNoteRef.current));
       setSelectedBeatSnapshot(createSelectedBeatSnapshot(selectedBeatRef.current));
+      setSelectedBeatModel(selectedBeatRef.current);
     }
 
     if (stateRef.current.activeTracks.includes(track.index)) {
@@ -2547,7 +3343,7 @@ function App() {
     editorRef.current?.reloadMidi(true);
     setTrackNameRevision(revision => revision + 1);
     setScoreEditRevision(revision => revision + 1);
-  }, [selectTabCell]);
+  }, [recordUndoSnapshot, selectTabCell]);
 
   const applyTrackTuningPreset = useCallback((trackIndex: number, presetKey: string) => {
     if (presetKey === '__custom__') return;
@@ -2628,15 +3424,15 @@ function App() {
     if (!track || track.isPercussion) return;
 
     const clampedCapo = Math.max(MIN_CAPO, Math.min(MAX_CAPO, Math.round(nextCapo)));
-    let changed = false;
+    const needsCapoUpdate = track.staves.some(
+      staff => staff.isStringed && !staff.isPercussion && staff.capo !== clampedCapo
+    );
+    if (!needsCapoUpdate) return;
+    recordUndoSnapshot('Change capo', `capo:${trackIndex}`);
     track.staves.forEach(staff => {
       if (!staff.isStringed || staff.isPercussion) return;
-      if (staff.capo !== clampedCapo) {
-        staff.capo = clampedCapo;
-        changed = true;
-      }
+      staff.capo = clampedCapo;
     });
-    if (!changed) return;
 
     curScore.finish(api.settings);
     if (stateRef.current.activeTracks.includes(track.index)) {
@@ -2645,7 +3441,7 @@ function App() {
     editorRef.current?.reloadMidi(true);
     setTrackNameRevision(revision => revision + 1);
     setScoreEditRevision(revision => revision + 1);
-  }, []);
+  }, [recordUndoSnapshot]);
 
   const handleAddTrackDialogSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -2672,6 +3468,8 @@ function App() {
 
     const removePos = curScore.tracks.findIndex(item => item.index === trackIndex);
     if (removePos < 0) return;
+
+    recordUndoSnapshot('Delete track');
 
     const [removedTrack] = curScore.tracks.splice(removePos, 1);
     if (
@@ -2725,7 +3523,7 @@ function App() {
     setTrackNameRevision(revision => revision + 1);
     setScoreEditRevision(revision => revision + 1);
     editorRef.current?.reloadMidi(true);
-  }, [activePlaylistId, selectTabCell]);
+  }, [activePlaylistId, recordUndoSnapshot, selectTabCell]);
 
   const handleDeleteTrackDialogClose = () => {
     const dialog = deleteTrackDialogRef.current;
@@ -2838,6 +3636,7 @@ function App() {
     const clampedFret = Math.max(MIN_FRET, Math.min(MAX_FRET, Math.round(fret)));
     setFretDraft(null);
     if (!note.isDead && note.fret === clampedFret) return;
+    recordUndoSnapshot('Edit fret', `fret-input:${note.id}`);
     note.isDead = false;
     note.fret = clampedFret;
     rerenderEditedNote(note.beat.voice.bar.index);
@@ -2847,6 +3646,7 @@ function App() {
     const note = selectedNoteRef.current;
     if (!note || !editorRef.current?.api) return;
     clearPendingFretInput();
+    recordUndoSnapshot('Toggle dead note');
     setFretDraft(null);
     if (note.isDead) {
       note.isDead = false;
@@ -2868,10 +3668,11 @@ function App() {
       setFretDraft(null);
       if (note && editorRef.current?.api) {
         clearPendingFretInput();
-        if (note.isTieDestination) {
-          clearNoteTie(note);
-        }
         if (!note.isDead) {
+          recordUndoSnapshot('Toggle dead note');
+          if (note.isTieDestination) {
+            clearNoteTie(note);
+          }
           note.isDead = true;
           rerenderEditedNote(note.beat.voice.bar.index);
         }
@@ -2905,6 +3706,7 @@ function App() {
     if (targetString < 1 || targetString > stringCount || targetString === note.string) return;
 
     clearPendingFretInput();
+    recordUndoSnapshot('Move note string');
     const oldString = note.string;
     note.string = targetString;
     note.beat.noteStringLookup.delete(oldString);
@@ -2946,6 +3748,8 @@ function App() {
   const toggleTechnique = (technique: TechniqueId) => {
     const note = selectedNoteRef.current;
     if (!note) return;
+
+    recordUndoSnapshot(`Toggle ${technique}`);
 
     switch (technique) {
       case 'vibrato':
@@ -3033,6 +3837,249 @@ function App() {
     rerenderEditedNote();
   };
 
+  const handleApplyBendPreset = useCallback((presetId: string) => {
+    const note = selectedNoteRef.current;
+    const preset = BEND_PRESETS.find(p => p.id === presetId);
+    if (!note || !preset) return;
+    recordUndoSnapshot('Change bend preset');
+    applyBendPointsToNote(note, preset.points, preset.bendType);
+    rerenderEditedNote(note.beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleApplyCustomBendPoints = useCallback((points: Array<{ offset: number; value: number }>) => {
+    const note = selectedNoteRef.current;
+    if (!note) return;
+    recordUndoSnapshot('Edit bend curve', `bend-curve:${note.id}`);
+    applyBendPointsToNote(note, points, alphaTab.model.BendType.Custom);
+    rerenderEditedNote(note.beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleChangeHarmonic = useCallback((type: alphaTab.model.HarmonicType, value: number) => {
+    const note = selectedNoteRef.current;
+    if (!note) return;
+    recordUndoSnapshot('Edit harmonic');
+    note.harmonicType = type;
+    note.harmonicValue = value;
+    rerenderEditedNote(note.beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleChangeSlide = useCallback((
+    slideIn: alphaTab.model.SlideInType,
+    slideOut: alphaTab.model.SlideOutType
+  ) => {
+    const note = selectedNoteRef.current;
+    if (!note) return;
+    recordUndoSnapshot('Edit slide');
+    clearNoteSlide(note);
+    note.slideInType = slideIn;
+    note.slideOutType = slideOut;
+    if (
+      slideOut === alphaTab.model.SlideOutType.Shift ||
+      slideOut === alphaTab.model.SlideOutType.Legato
+    ) {
+      const nextNote = alphaTab.model.Note.nextNoteOnSameLine(note);
+      note.slideTarget = nextNote;
+      if (nextNote) {
+        nextNote.slideOrigin = note;
+      }
+    }
+    rerenderEditedNote(note.beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleChangeVibratoWidth = useCallback((vibrato: alphaTab.model.VibratoType) => {
+    const note = selectedNoteRef.current;
+    if (!note) return;
+    recordUndoSnapshot('Change vibrato');
+    note.vibrato = vibrato;
+    rerenderEditedNote(note.beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleToggleGhost = useCallback(() => {
+    const note = selectedNoteRef.current;
+    if (!note) return;
+    recordUndoSnapshot('Toggle ghost note');
+    note.isGhost = !note.isGhost;
+    rerenderEditedNote(note.beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleToggleStaccato = useCallback(() => {
+    const note = selectedNoteRef.current;
+    if (!note) return;
+    recordUndoSnapshot('Toggle staccato');
+    note.isStaccato = !note.isStaccato;
+    rerenderEditedNote(note.beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleCycleAccent = useCallback(() => {
+    const note = selectedNoteRef.current;
+    if (!note) return;
+    recordUndoSnapshot('Change accent');
+    note.accentuated =
+      note.accentuated === alphaTab.model.AccentuationType.None
+        ? alphaTab.model.AccentuationType.Normal
+        : note.accentuated === alphaTab.model.AccentuationType.Normal
+          ? alphaTab.model.AccentuationType.Heavy
+          : alphaTab.model.AccentuationType.None;
+    rerenderEditedNote(note.beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleToggleDrumPad = useCallback((pad: DrumPadDefinition) => {
+    const beat = selectedBeatRef.current;
+    if (!beat || !editorRef.current?.api) return;
+    recordUndoSnapshot(`Toggle ${pad.label}`);
+    syncSelectedElementStyles(null, null, { render: false });
+    const nextSelectedNote = toggleDrumPadOnBeat(beat, pad);
+    selectedNoteRef.current = nextSelectedNote;
+    selectedBeatRef.current = beat;
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote, syncSelectedElementStyles]);
+
+  const handleTogglePitchedNote = useCallback((octave: number, tone: number) => {
+    const beat = selectedBeatRef.current;
+    if (!beat || !editorRef.current?.api) return;
+    recordUndoSnapshot('Toggle pitched note');
+    syncSelectedElementStyles(null, null, { render: false });
+    const nextSelectedNote = togglePitchedNoteOnBeat(beat, octave, tone);
+    selectedNoteRef.current = nextSelectedNote;
+    selectedBeatRef.current = beat;
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote, syncSelectedElementStyles]);
+
+  const selectFirstBeatOfBar = useCallback((barIndex: number, scrollToCursor = true) => {
+    const curScore = stateRef.current.score;
+    if (!curScore || curScore.masterBars.length === 0) return;
+    const clampedBar = Math.max(0, Math.min(curScore.masterBars.length - 1, barIndex));
+    setCurrentBarIndex(clampedBar);
+
+    const targetTrack =
+      (selectedBeatRef.current ? selectedBeatRef.current.voice.bar.staff.track : null) ??
+      curScore.tracks.find(t => t.index === stateRef.current.focusedTrackIndex) ??
+      curScore.tracks.find(t => stateRef.current.activeTracks.includes(t.index)) ??
+      curScore.tracks[0];
+    const staff = targetTrack?.staves[0] ?? null;
+    const firstBeat = staff?.bars[clampedBar]?.voices[0]?.beats[0] ?? null;
+    if (firstBeat && staff) {
+      const isEditableStringed = staff.isStringed && !staff.isPercussion && staff.tuning.length > 0;
+      const targetStr = isEditableStringed
+        ? Math.max(1, Math.min(staff.tuning.length, selectedTabCellRef.current?.string ?? staff.tuning.length))
+        : null;
+      selectTabCell(firstBeat, targetStr);
+    }
+
+    const timing = computeBarTiming(curScore);
+    onSeek(timing.barStartTicks[clampedBar] ?? 0, { scrollToCursor });
+  }, [onSeek, selectTabCell]);
+
+  const commitStructuralBarEdit = useCallback((changedFromBar: number, selectBarIdx?: number) => {
+    const api = editorRef.current?.api;
+    const curScore = stateRef.current.score;
+    if (!api || !curScore) return;
+
+    syncSelectedElementStyles(null, null, { render: false });
+    curScore.finish(api.settings);
+    editorRef.current?.refreshBarTiming();
+    api.render({ reuseViewport: true, firstChangedMasterBar: Math.max(0, changedFromBar) });
+    editorRef.current?.reloadMidi(true);
+    setScoreEditRevision(r => r + 1);
+
+    if (selectBarIdx !== undefined) {
+      selectFirstBeatOfBar(selectBarIdx, false);
+    } else {
+      syncSelectedElementStyles(selectedNoteRef.current, selectedBeatRef.current, { render: false });
+    }
+  }, [selectFirstBeatOfBar, syncSelectedElementStyles]);
+
+  const getActiveEditingBarIndex = useCallback(() => {
+    return selectedBeatRef.current
+      ? selectedBeatRef.current.voice.bar.index
+      : stateRef.current.currentBarIndex;
+  }, []);
+
+  const handleInsertBar = useCallback((position: 'before' | 'after') => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const refBar = getActiveEditingBarIndex();
+    recordUndoSnapshot('Insert bar');
+    const insertedIdx = insertBarInScore(curScore, refBar, position);
+    setLoopBarRange(null);
+    commitStructuralBarEdit(Math.min(refBar, insertedIdx), insertedIdx);
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot]);
+
+  const handleDuplicateBar = useCallback(() => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const refBar = getActiveEditingBarIndex();
+    recordUndoSnapshot('Duplicate bar');
+    const dupIdx = duplicateBarInScore(curScore, refBar, clearNoteLinks);
+    setLoopBarRange(null);
+    commitStructuralBarEdit(refBar, dupIdx);
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot]);
+
+  const handleDeleteBar = useCallback(() => {
+    const curScore = stateRef.current.score;
+    if (!curScore || curScore.masterBars.length <= 1) return;
+    const refBar = getActiveEditingBarIndex();
+    recordUndoSnapshot('Delete bar');
+    selectTabCell(null, null, null, { render: false });
+    const nextIdx = deleteBarFromScore(curScore, refBar, clearNoteLinks);
+    setLoopBarRange(null);
+    commitStructuralBarEdit(Math.max(0, refBar - 1), nextIdx);
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot, selectTabCell]);
+
+  const handleChangeTimeSignature = useCallback((numerator: number, denominator: number) => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const barIdx = getActiveEditingBarIndex();
+    const mb = curScore.masterBars[barIdx];
+    if (!mb || (mb.timeSignatureNumerator === numerator && mb.timeSignatureDenominator === denominator)) return;
+    recordUndoSnapshot('Change time signature');
+    updateBarTimeSignature(curScore, barIdx, numerator, denominator, true);
+    commitStructuralBarEdit(barIdx);
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot]);
+
+  const handleChangeKeySignature = useCallback((
+    keySignature: alphaTab.model.KeySignature,
+    keySignatureType: alphaTab.model.KeySignatureType
+  ) => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const barIdx = getActiveEditingBarIndex();
+    recordUndoSnapshot('Change key signature');
+    updateBarKeySignature(curScore, barIdx, keySignature, keySignatureType, true);
+    commitStructuralBarEdit(barIdx);
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot]);
+
+  const handleChangeBarTempo = useCallback((bpm: number | null) => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const barIdx = getActiveEditingBarIndex();
+    recordUndoSnapshot('Change bar tempo');
+    updateBarTempoAutomation(curScore, barIdx, bpm);
+    commitStructuralBarEdit(barIdx);
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot]);
+
+  const handleChangeBarSection = useCallback((text: string, marker: string) => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const barIdx = getActiveEditingBarIndex();
+    recordUndoSnapshot('Edit section marker');
+    updateBarSection(curScore, barIdx, text, marker);
+    commitStructuralBarEdit(barIdx);
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot]);
+
+  const handleChangeBarRepeats = useCallback((updates: {
+    isRepeatStart?: boolean;
+    repeatCount?: number;
+    alternateEndings?: number;
+  }) => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const barIdx = getActiveEditingBarIndex();
+    recordUndoSnapshot('Edit repeats');
+    updateBarRepeats(curScore, barIdx, updates);
+    commitStructuralBarEdit(0);
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot]);
+
   const isTechniqueActive = (technique: TechniqueId) => {
     if (!selectedNote) return false;
     return selectedNote[technique];
@@ -3119,10 +4166,46 @@ function App() {
             <ToolbarButton className="icon-button transport-button" onClick={() => editorRef.current?.stop()} isDisabled={!score} aria-label="Stop" tooltip="Stop">
               <Icon name="stop" />
             </ToolbarButton>
+            <ToolbarButton
+              className={`icon-button count-in-toggle-button ${isLoopEnabled ? 'active' : ''}`}
+              onClick={toggleLoop}
+              isDisabled={!score}
+              aria-pressed={isLoopEnabled}
+              aria-label="Loop playback"
+              tooltip={
+                isLoopEnabled
+                  ? loopBarRange
+                    ? `Looping bars ${loopBarRange.startBar + 1}–${loopBarRange.endBar + 1} (L)`
+                    : 'Looping full song (L)'
+                  : 'Enable loop (L, or [ and ] to set bars)'
+              }
+            >
+              <Icon name="loop" />
+            </ToolbarButton>
             <div className="time-readout">
               <span>{formatTime(playbackTime.currentTime)}</span>
               <span>/</span>
               <span>{formatTime(playbackTime.endTime)}</span>
+            </div>
+            <div className="history-cluster" role="group" aria-label="History controls">
+              <ToolbarButton
+                className="icon-button history-button"
+                isDisabled={!historyMeta.undoLabel}
+                onClick={handleUndo}
+                aria-label="Undo"
+                tooltip={historyMeta.undoLabel ? `Undo: ${historyMeta.undoLabel} (Ctrl+Z)` : 'Nothing to undo (Ctrl+Z)'}
+              >
+                <Icon name="undo" />
+              </ToolbarButton>
+              <ToolbarButton
+                className="icon-button history-button"
+                isDisabled={!historyMeta.redoLabel}
+                onClick={handleRedo}
+                aria-label="Redo"
+                tooltip={historyMeta.redoLabel ? `Redo: ${historyMeta.redoLabel} (Ctrl+Y)` : 'Nothing to redo (Ctrl+Y)'}
+              >
+                <Icon name="redo" />
+              </ToolbarButton>
             </div>
           </div>
 
@@ -3242,6 +4325,61 @@ function App() {
                 <Icon name="reset" />
               </ToolbarButton>
             </div>
+
+            <ToolbarButton
+              className={`icon-button count-in-toggle-button ${showFretboard ? 'active' : ''}`}
+              onClick={() => setShowFretboard(v => !v)}
+              aria-pressed={showFretboard}
+              aria-label="Live fretboard"
+              tooltip={showFretboard ? 'Hide live fretboard (F)' : 'Show live fretboard (F)'}
+            >
+              <Icon name="fretboard" />
+            </ToolbarButton>
+
+            <button
+              type="button"
+              className={[
+                'practice-trigger-button',
+                isLoopEnabled || speedTrainer.enabled || globalTransposeSemitones !== 0 || masterVolumePercent < 100
+                  ? 'has-active-tools'
+                  : ''
+              ].filter(Boolean).join(' ')}
+              title="Practice Studio: A–B Loop, Speed Trainer, Pitch Shift, Master Volume"
+              {...({ popovertarget: practicePopoverId } as Record<string, string>)}
+            >
+              <span>Practice</span>
+              {speedTrainer.enabled && (
+                <em className="practice-badge">{speedTrainer.currentPercent}%</em>
+              )}
+              {!speedTrainer.enabled && globalTransposeSemitones !== 0 && (
+                <em className="practice-badge">
+                  {globalTransposeSemitones > 0 ? `+${globalTransposeSemitones}` : globalTransposeSemitones}st
+                </em>
+              )}
+            </button>
+            <PracticePopover
+              popoverId={practicePopoverId}
+              scoreLoaded={Boolean(score)}
+              totalBars={score?.masterBars.length ?? 0}
+              currentBarIndex={currentBarIndex}
+              isLoopEnabled={isLoopEnabled}
+              loopBarRange={loopBarRange}
+              onToggleLoop={toggleLoop}
+              onSetLoopStartAtCurrent={setLoopStartAtCurrent}
+              onSetLoopEndAtCurrent={setLoopEndAtCurrent}
+              onLoopCurrentBar={loopCurrentBar}
+              onUpdateLoopBars={(s, e) => handleLoopBarRangeChange({ startBar: s, endBar: e }, true)}
+              onClearLoop={clearLoop}
+              speedTrainer={speedTrainer}
+              onUpdateSpeedTrainer={handleUpdateSpeedTrainer}
+              onRestartSpeedTrainer={restartSpeedTrainer}
+              masterVolumePercent={masterVolumePercent}
+              onMasterVolumeChange={handleMasterVolumeChange}
+              globalTransposeSemitones={globalTransposeSemitones}
+              onGlobalTransposeChange={handleGlobalTransposeChange}
+              showFretboard={showFretboard}
+              onToggleFretboard={() => setShowFretboard(v => !v)}
+            />
           </div>
 
           <div className="zoom-controls" role="group" aria-label="Zoom controls">
@@ -3356,6 +4494,14 @@ function App() {
                           />
                         </label>
                       )}
+                      <label className="notation-toggle">
+                        <span>Live fretboard</span>
+                        <input
+                          type="checkbox"
+                          checked={showFretboard}
+                          onChange={(e) => setShowFretboard(e.target.checked)}
+                        />
+                      </label>
                     </div>
                   </section>
 
@@ -3559,10 +4705,10 @@ function App() {
                   <h2>Chords</h2>
                   {songChords.length > 0 ? (
                     <>
-                      <div className="chord-summary-grid">
+                      <div className="chord-diagram-grid">
                         {chordCounts.map(chord => (
                           <button
-                            className="chord-chip"
+                            className={`chord-diagram-card ${chord.shape ? 'has-diagram' : ''}`}
                             type="button"
                             key={chord.name}
                             onClick={() => {
@@ -3570,8 +4716,11 @@ function App() {
                               if (firstOccurrence) onSeek(firstOccurrence.tick);
                             }}
                           >
-                            <strong>{chord.name}</strong>
-                            <span>{chord.count}</span>
+                            <div className="chord-diagram-card-top">
+                              <strong>{chord.name}</strong>
+                              <span>{chord.count}</span>
+                            </div>
+                            {chord.shape && <ChordDiagram shape={chord.shape} />}
                           </button>
                         ))}
                       </div>
@@ -3716,8 +4865,25 @@ function App() {
                   onPlaybackStatusChanged={setIsPlaying}
                   onTabCellSelect={onTabCellSelect}
                   onPositionChanged={onPositionChanged}
+                  onActiveBeatsChanged={handleActiveBeatsChanged}
+                  onPlayerFinished={advanceSpeedTrainerOnLoopWrap}
+                  onSheetPlaybackRangeSelected={handleSheetPlaybackRangeSelected}
                 />
               </div>
+              {showFretboard && (
+                <FretboardView
+                  ref={fretboardRef}
+                  track={selectedTrack}
+                  selectedBeat={selectedBeatModel}
+                  selectedString={selectedTabCell?.string ?? null}
+                  currentBarIndex={currentBarIndex}
+                  scoreEditRevision={scoreEditRevision}
+                  trackNameRevision={trackNameRevision}
+                  globalTransposeSemitones={globalTransposeSemitones}
+                  onFretClick={handleFretboardClick}
+                  onClose={() => setShowFretboard(false)}
+                />
+              )}
             </section>
 
             <aside className="right-panel">
@@ -3958,15 +5124,50 @@ function App() {
                     </div>
                   </section>
 
+                  <section className="panel-section collapsible-panel-section">
+                    {renderSidebarSectionHeader('bar', `Bar / Measure (${(selectedBeat ? selectedBeat.barNumber : currentBarIndex + 1)})`)}
+                    <div
+                      className="collapsible-section-content"
+                      id={getSidebarSectionContentId('bar')}
+                      hidden={isSidebarSectionCollapsed('bar')}
+                    >
+                      <BarEditorSection
+                        score={score}
+                        activeBarIndex={selectedBeat ? selectedBeat.barNumber - 1 : currentBarIndex}
+                        activeStaff={selectedBeatModel?.voice.bar.staff ?? selectedTrack?.staves[0] ?? null}
+                        scoreEditRevision={scoreEditRevision}
+                        hasBarClipboard={clipboard?.kind === 'bar'}
+                        onSelectBarIndex={(idx) => selectFirstBeatOfBar(idx, true)}
+                        onInsertBar={handleInsertBar}
+                        onDuplicateBar={handleDuplicateBar}
+                        onDeleteBar={handleDeleteBar}
+                        onCopyBar={handleCopyBar}
+                        onPasteBar={handlePaste}
+                        onChangeTimeSignature={handleChangeTimeSignature}
+                        onChangeKeySignature={handleChangeKeySignature}
+                        onChangeBarTempo={handleChangeBarTempo}
+                        onChangeBarSection={handleChangeBarSection}
+                        onChangeBarRepeats={handleChangeBarRepeats}
+                      />
+                    </div>
+                  </section>
+
                   {(selectedNote || selectedBeat) && (
                     <section className="panel-section collapsible-panel-section">
-                      {renderSidebarSectionHeader('edit-note', selectedBeat?.isRest ? 'Edit Break' : 'Edit Note')}
+                      {renderSidebarSectionHeader(
+                        'edit-note',
+                        selectedBeat?.isPercussion
+                          ? 'Edit Drums'
+                          : selectedBeat?.isRest
+                            ? 'Edit Break'
+                            : 'Edit Note'
+                      )}
                       <div
                         className="collapsible-section-content compact-section"
                         id={getSidebarSectionContentId('edit-note')}
                         hidden={isSidebarSectionCollapsed('edit-note')}
                       >
-                        {selectedNote && (
+                        {selectedNote && selectedNote.isStringed && (
                           <>
                             <label className="field-row">
                               <span>Fret</span>
@@ -4061,8 +5262,47 @@ function App() {
                           </>
                         )}
 
+                        {selectedBeat && !selectedBeat.isStringed && selectedBeatModel && (
+                          <NonStringNoteEditor
+                            beat={selectedBeatModel}
+                            isPercussion={selectedBeat.isPercussion}
+                            scoreEditRevision={scoreEditRevision}
+                            onToggleDrumPad={handleToggleDrumPad}
+                            onTogglePitchedNote={handleTogglePitchedNote}
+                            onStepBeat={handleStepNonStringBeat}
+                          />
+                        )}
+
                         {selectedBeat && (
                           <>
+                            <div className="edit-subsection">
+                              <span className="edit-subsection-label">Clipboard</span>
+                              <div className="break-action-row">
+                                <button
+                                  type="button"
+                                  title="Copy selected beat (Ctrl+C)"
+                                  onClick={handleCopyBeat}
+                                >
+                                  Copy
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Cut selected beat (Ctrl+X)"
+                                  onClick={handleCutBeat}
+                                >
+                                  Cut
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!clipboard}
+                                  title={clipboard ? `Paste ${clipboard.summary} (Ctrl+V)` : 'Nothing copied yet'}
+                                  onClick={handlePaste}
+                                >
+                                  Paste
+                                </button>
+                              </div>
+                            </div>
+
                             <div className="edit-subsection">
                               <span className="edit-subsection-label">Duration</span>
                               <div className="duration-grid" role="group" aria-label="Note or break duration">
@@ -4156,27 +5396,52 @@ function App() {
                   <section className="panel-section collapsible-panel-section">
                     {renderSidebarSectionHeader('technique', 'Technique')}
                     <div
-                      className="collapsible-section-content technique-grid"
+                      className="collapsible-section-content compact-section"
                       id={getSidebarSectionContentId('technique')}
                       hidden={isSidebarSectionCollapsed('technique')}
                     >
-                      {TECHNIQUES.map(technique => {
-                        const active = isTechniqueActive(technique.id);
-                        return (
-                          <button
-                            className={active ? 'active' : ''}
-                            type="button"
-                            key={technique.id}
-                            disabled={!selectedNote}
-                            aria-pressed={active}
-                            title={technique.title}
-                            onClick={() => toggleTechnique(technique.id)}
-                          >
-                            <TechniqueIcon id={technique.id} />
-                            <span>{technique.label}</span>
-                          </button>
-                        );
-                      })}
+                      <div className="technique-grid">
+                        {TECHNIQUES.map(technique => {
+                          const active = isTechniqueActive(technique.id);
+                          const requiresStringed =
+                            technique.id === 'bend' ||
+                            technique.id === 'slide' ||
+                            technique.id === 'harmonic' ||
+                            technique.id === 'tap' ||
+                            technique.id === 'mute' ||
+                            technique.id === 'letRing' ||
+                            technique.id === 'hammerPull';
+                          const isDisabled =
+                            !selectedNote ||
+                            (requiresStringed && !selectedNote.isStringed) ||
+                            (selectedNoteDetail?.isPercussion && technique.id !== 'grace');
+                          return (
+                            <button
+                              className={active ? 'active' : ''}
+                              type="button"
+                              key={technique.id}
+                              disabled={isDisabled}
+                              aria-pressed={active}
+                              title={technique.title}
+                              onClick={() => toggleTechnique(technique.id)}
+                            >
+                              <TechniqueIcon id={technique.id} />
+                              <span>{technique.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <TechniqueDetailEditor
+                        detail={selectedNoteDetail}
+                        onApplyBendPreset={handleApplyBendPreset}
+                        onApplyCustomBendPoints={handleApplyCustomBendPoints}
+                        onChangeHarmonic={handleChangeHarmonic}
+                        onChangeSlide={handleChangeSlide}
+                        onChangeVibratoWidth={handleChangeVibratoWidth}
+                        onToggleGhost={handleToggleGhost}
+                        onToggleStaccato={handleToggleStaccato}
+                        onCycleAccent={handleCycleAccent}
+                      />
                     </div>
                   </section>
                 </>
@@ -4267,6 +5532,10 @@ function App() {
             onTrackSettingsChange={handleTrackSettingsChange}
             onRenameTrack={renameTrack}
             onRequestDeleteTrack={requestDeleteTrack}
+            loopBarRange={loopBarRange}
+            isLoopEnabled={isLoopEnabled}
+            onLoopBarRangeChange={handleLoopBarRangeChange}
+            onToggleLoop={toggleLoop}
           />
         </div>
 
@@ -4309,6 +5578,14 @@ function App() {
                     />
                   </label>
                 )}
+                <label className="preference-row">
+                  <span>Live fretboard</span>
+                  <input
+                    type="checkbox"
+                    checked={showFretboard}
+                    onChange={(e) => setShowFretboard(e.target.checked)}
+                  />
+                </label>
               </section>
 
               <section className="preferences-panel">
