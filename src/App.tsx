@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, useId, memo, lazy, Suspense } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import AlphaTabEditor, { type AlphaTabEditorRef, type TabCellClickEvent, type TabCellSelection } from './components/AlphaTabEditor';
+import type { BeatExpressionSnapshot } from './components/BeatExpressionEditor';
 import type { FretboardViewRef } from './components/FretboardView';
 import InstrumentIcon from './components/InstrumentIcon';
 import PracticePopover, { type SpeedTrainerState } from './components/PracticePopover';
@@ -14,13 +15,34 @@ import {
   getCachedAlbumArt,
   type AlbumArtResult
 } from './utils/albumArt';
+import { validateStaffBars } from './utils/barValidation';
 import { resolveChordDiagramShape, type ChordDiagramShape } from './utils/chordShapes';
+import { createBlankScore, type BlankScoreOptions } from './utils/createBlankScore';
+import { createDemoScore, DEMO_SONG_TITLE } from './utils/demoSong';
+import {
+  exportScoreToAlphaTex,
+  exportScoreToGp7,
+  exportScoreToMidi,
+  sanitizeFileBaseName,
+  saveBytesToDisk,
+  type FileSystemFileHandleLike
+} from './utils/scoreExport';
+import {
+  isSupportedScoreFileName,
+  prepareImportedFile,
+  SUPPORTED_IMPORT_ACCEPT,
+  SUPPORTED_IMPORT_SUMMARY
+} from './utils/scoreImport';
 
 const BarEditorSection = lazy(() => import('./components/BarEditorSection'));
+const BeatExpressionEditor = lazy(() => import('./components/BeatExpressionEditor'));
 const ChordDiagram = lazy(() => import('./components/ChordDiagram'));
 const FretboardView = lazy(() => import('./components/FretboardView'));
+const NewSongDialog = lazy(() => import('./components/NewSongDialog'));
 const NonStringNoteEditor = lazy(() => import('./components/NonStringNoteEditor'));
+const SaveExportPopover = lazy(() => import('./components/SaveExportPopover'));
 const TechniqueDetailEditor = lazy(() => import('./components/TechniqueDetailEditor'));
+const TunerDialog = lazy(() => import('./components/TunerDialog'));
 import {
   applyInstrumentPresetToTrack,
   DEFAULT_TRACK_INSTRUMENT_ID,
@@ -32,17 +54,23 @@ import {
 } from './utils/instruments';
 import {
   applyBendPointsToNote,
+  applyDynamicsToBeat,
+  applyTremoloToBeat,
+  applyWhammyPointsToBeat,
   BEND_PRESETS,
   deleteBarFromScore,
   duplicateBarInScore,
+  fillBarWithRests,
   insertBarInScore,
   toggleDrumPadOnBeat,
   togglePitchedNoteOnBeat,
+  trimExcessBeatsFromBar,
   updateBarKeySignature,
   updateBarRepeats,
   updateBarSection,
   updateBarTempoAutomation,
   updateBarTimeSignature,
+  WHAMMY_PRESETS,
   type DrumPadDefinition
 } from './utils/scoreEditing';
 import {
@@ -63,7 +91,7 @@ import {
 import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick, getTracksInOrder, type ScoreBarTiming } from './utils/scoreUtils';
 import './App.css';
 
-type IconName = 'skip-back' | 'rewind' | 'play' | 'pause' | 'fast-forward' | 'stop' | 'minus' | 'plus' | 'arrow-up' | 'arrow-down' | 'metronome' | 'count-in' | 'reset' | 'song-prev' | 'song-next' | 'trash' | 'moon' | 'sun' | 'fullscreen' | 'fullscreen-exit' | 'undo' | 'redo' | 'loop' | 'fretboard';
+type IconName = 'skip-back' | 'rewind' | 'play' | 'pause' | 'fast-forward' | 'stop' | 'minus' | 'plus' | 'arrow-up' | 'arrow-down' | 'metronome' | 'count-in' | 'reset' | 'song-prev' | 'song-next' | 'trash' | 'moon' | 'sun' | 'fullscreen' | 'fullscreen-exit' | 'undo' | 'redo' | 'loop' | 'fretboard' | 'save' | 'file-plus' | 'tuner';
 type ThemeMode = 'dark' | 'light';
 
 interface TrackLyrics {
@@ -89,6 +117,8 @@ interface PlaylistSong {
   source: unknown;
   trackCount: number;
   loadedAt: number;
+  isDirty?: boolean;
+  fileName?: string;
 }
 
 interface SelectedNoteSnapshot {
@@ -125,7 +155,7 @@ type TechniqueId = 'vibrato' | 'bend' | 'slide' | 'harmonic' | 'tap' | 'grace' |
 type DefaultTrackType = 'guitar' | 'bass' | 'drums';
 type TimelineMode = 'bars' | 'timeline';
 type SelectionMode = 'single' | 'multi';
-type SidebarSectionId = 'display' | 'instrument' | 'bar' | 'edit-note' | 'technique';
+type SidebarSectionId = 'display' | 'instrument' | 'bar' | 'edit-note' | 'expression' | 'technique';
 
 interface ScoreMetadata {
   title: string;
@@ -588,6 +618,31 @@ const Icon = memo(({ name }: { name: IconName }) => {
           <path d="M3 14h18" />
         </svg>
       );
+    case 'save':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z" />
+          <path d="M17 21v-8H7v8" />
+          <path d="M7 3v5h8" />
+        </svg>
+      );
+    case 'file-plus':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+          <path d="M14 2v6h6" />
+          <path d="M12 18v-6" />
+          <path d="M9 15h6" />
+        </svg>
+      );
+    case 'tuner':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 3v7a4 4 0 0 0 8 0V3" />
+          <path d="M12 14v7" />
+          <circle cx="12" cy="21" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      );
   }
 });
 Icon.displayName = 'Icon';
@@ -891,6 +946,27 @@ const createSelectedBeatSnapshot = (beat: alphaTab.model.Beat | null): SelectedB
   };
 };
 
+const createBeatExpressionSnapshot = (beat: alphaTab.model.Beat | null): BeatExpressionSnapshot | null => {
+  if (!beat) return null;
+  const staff = beat.voice.bar.staff;
+  const isPerc = Boolean(staff.isPercussion || staff.track.isPercussion);
+  return {
+    isStringed: staff.isStringed && !isPerc,
+    isPercussion: isPerc,
+    isRest: beat.isRest,
+    dynamics: beat.dynamics,
+    crescendo: beat.crescendo,
+    brushType: beat.brushType,
+    pickStroke: beat.pickStroke,
+    tremoloMarks: beat.tremoloPicking?.marks ?? 0,
+    tremoloStyle: beat.tremoloPicking?.style ?? alphaTab.model.TremoloPickingStyle.Default,
+    whammyBarType: beat.whammyBarType,
+    whammyBarPoints: beat.whammyBarPoints
+      ? beat.whammyBarPoints.map(p => ({ offset: p.offset, value: p.value }))
+      : []
+  };
+};
+
 const clearNoteSlide = (note: alphaTab.model.Note) => {
   if (note.slideTarget) {
     note.slideTarget.slideOrigin = null;
@@ -1031,6 +1107,7 @@ function App() {
   const addTrackDialogRef = useRef<HTMLDialogElement>(null);
   const [tooltipPortal, setTooltipPortal] = useState<HTMLDivElement | null>(null);
   const practicePopoverId = useId();
+  const savePopoverId = useId();
   const tuningSelectId = useId();
   const editorRef = useRef<AlphaTabEditorRef>(null);
   const timelineRef = useRef<TimelineViewRef>(null);
@@ -1039,11 +1116,18 @@ function App() {
   const currentTickRef = useRef(0);
   const panReloadTimerRef = useRef<number | null>(null);
   const metadataNoticeTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const exportNoticeTimerRef = useRef<number | null>(null);
+  const fileDropDepthRef = useRef(0);
+  const savedUndoDepthRef = useRef<number | null>(0);
+  const fileHandleMapRef = useRef<Map<string, FileSystemFileHandleLike>>(new Map());
   const lastRenderedRef = useRef<{ score: alphaTab.model.Score; trackKey: string } | null>(null);
   const pendingPlaylistLoadRef = useRef<{
     id: string;
     source: unknown;
     fallbackTitle?: string;
+    fileName?: string;
+    markDirty?: boolean;
   } | null>(null);
   const undoStackRef = useRef<ScoreHistoryEntry[]>([]);
   const redoStackRef = useRef<ScoreHistoryEntry[]>([]);
@@ -1127,8 +1211,18 @@ function App() {
   const [newTrackName, setNewTrackName] = useState('');
   const [isNewTrackNameCustomized, setIsNewTrackNameCustomized] = useState(false);
   const [collapsedSidebarSections, setCollapsedSidebarSections] = useState<Partial<Record<SidebarSectionId, boolean>>>({
-    bar: true
+    bar: true,
+    expression: true
   });
+  const [selectedBeatExpression, setSelectedBeatExpression] = useState<BeatExpressionSnapshot | null>(null);
+  const [isNewSongDialogOpen, setIsNewSongDialogOpen] = useState(false);
+  const [isTunerDialogOpen, setIsTunerDialogOpen] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [isFileDragActive, setIsFileDragActive] = useState(false);
+  const [toastBanner, setToastBanner] = useState<{ kind: 'info' | 'error'; message: string } | null>(null);
   const [historyMeta, setHistoryMeta] = useState<{ undoLabel: string | null; redoLabel: string | null }>({
     undoLabel: null,
     redoLabel: null
@@ -1319,6 +1413,12 @@ function App() {
       if (metadataNoticeTimerRef.current !== null) {
         window.clearTimeout(metadataNoticeTimerRef.current);
       }
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      if (exportNoticeTimerRef.current !== null) {
+        window.clearTimeout(exportNoticeTimerRef.current);
+      }
       if (pendingFretInputRef.current !== null) {
         window.clearTimeout(pendingFretInputRef.current.timerId);
         pendingFretInputRef.current = null;
@@ -1463,6 +1563,7 @@ function App() {
     setSelectedNoteSnapshot(createSelectedNoteSnapshot(note));
     setSelectedNoteDetail(createNoteDetailSnapshot(note));
     setSelectedBeatSnapshot(createSelectedBeatSnapshot(nextBeat));
+    setSelectedBeatExpression(createBeatExpressionSnapshot(nextBeat));
     setSelectedBeatModel(nextBeat);
     if (nextBeat) {
       setCurrentBarIndex(nextBeat.voice.bar.index);
@@ -1616,7 +1717,7 @@ function App() {
       [sectionId]: !prev[sectionId]
     }));
   };
-  const renderSidebarSectionHeader = (sectionId: SidebarSectionId, title: string) => {
+  const renderSidebarSectionHeader = (sectionId: SidebarSectionId, title: string, badge?: React.ReactNode) => {
     const isCollapsed = isSidebarSectionCollapsed(sectionId);
 
     return (
@@ -1628,6 +1729,7 @@ function App() {
         onClick={() => toggleSidebarSection(sectionId)}
       >
         <h2>{title}</h2>
+        {badge}
       </button>
     );
   };
@@ -1642,6 +1744,73 @@ function App() {
       isLoopEnabled
     );
   }, [loopStartTick, loopEndTick, isLoopEnabled]);
+
+  const showToast = useCallback((message: string, kind: 'info' | 'error' = 'info', durationMs = 3600) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToastBanner({ kind, message });
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setToastBanner(null);
+    }, durationMs);
+  }, []);
+
+  const showExportNotice = useCallback((message: string) => {
+    if (exportNoticeTimerRef.current !== null) {
+      window.clearTimeout(exportNoticeTimerRef.current);
+    }
+    setExportNotice(message);
+    exportNoticeTimerRef.current = window.setTimeout(() => {
+      exportNoticeTimerRef.current = null;
+      setExportNotice(null);
+    }, 3200);
+  }, []);
+
+  const syncDirtyState = useCallback((songIdOverride?: string | null) => {
+    const isDirty = Boolean(stateRef.current.score) && (
+      savedUndoDepthRef.current === null ||
+      undoStackRef.current.length !== savedUndoDepthRef.current
+    );
+    setHasUnsavedChanges(isDirty);
+    const targetId = songIdOverride !== undefined ? songIdOverride : activePlaylistId;
+    if (targetId) {
+      setPlaylist(prev => prev.map(item => (
+        item.id === targetId && Boolean(item.isDirty) !== isDirty
+          ? { ...item, isDirty }
+          : item
+      )));
+    }
+  }, [activePlaylistId]);
+
+  const activeStaffForValidation = selectedBeatModel?.voice.bar.staff ?? selectedTrack?.staves[0] ?? null;
+  const activeStaffBarValidations = useMemo(() => {
+    void scoreEditRevision;
+    return validateStaffBars(activeStaffForValidation, score);
+  }, [activeStaffForValidation, score, scoreEditRevision]);
+  const invalidBarCount = useMemo(
+    () => activeStaffBarValidations.reduce((count, v) => count + (v.status !== 'ok' ? 1 : 0), 0),
+    [activeStaffBarValidations]
+  );
+
+  // Sync browser tab title with dirty indicator
+  useEffect(() => {
+    document.title = score
+      ? `${hasUnsavedChanges ? '• ' : ''}${songTitle} — Tab Engine`
+      : 'Tab Engine';
+  }, [score, songTitle, hasUnsavedChanges]);
+
+  // Warn before closing tab with unsaved changes
+  useEffect(() => {
+    const anyDirty = hasUnsavedChanges || playlist.some(song => song.isDirty);
+    if (!anyDirty) return;
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges, playlist]);
 
   const syncHistoryMeta = useCallback(() => {
     const undoTop = undoStackRef.current[undoStackRef.current.length - 1];
@@ -1752,7 +1921,11 @@ function App() {
     if (mergeKey && top && top.mergeKey === mergeKey && now - top.timestamp <= HISTORY_MERGE_WINDOW_MS) {
       top.timestamp = now;
       redoStackRef.current = [];
+      if (savedUndoDepthRef.current !== null && stack.length <= savedUndoDepthRef.current) {
+        savedUndoDepthRef.current = null;
+      }
       syncHistoryMeta();
+      syncDirtyState();
       scheduleIdleBaselineCapture();
       return;
     }
@@ -1761,13 +1934,23 @@ function App() {
     scheduleIdleBaselineCapture();
     if (!snapshot) return;
 
+    if (savedUndoDepthRef.current !== null && stack.length < savedUndoDepthRef.current) {
+      savedUndoDepthRef.current = null;
+    }
+
     stack.push(snapshot);
     if (stack.length > MAX_HISTORY_ENTRIES) {
-      stack.splice(0, stack.length - MAX_HISTORY_ENTRIES);
+      const overflow = stack.length - MAX_HISTORY_ENTRIES;
+      stack.splice(0, overflow);
+      if (savedUndoDepthRef.current !== null) {
+        savedUndoDepthRef.current = Math.max(-1, savedUndoDepthRef.current - overflow);
+        if (savedUndoDepthRef.current < 0) savedUndoDepthRef.current = null;
+      }
     }
     redoStackRef.current = [];
     syncHistoryMeta();
-  }, [captureHistoryEntry, scheduleIdleBaselineCapture, syncHistoryMeta]);
+    syncDirtyState();
+  }, [captureHistoryEntry, scheduleIdleBaselineCapture, syncDirtyState, syncHistoryMeta]);
 
   const restoreHistoryEntry = useCallback((targetEntry: ScoreHistoryEntry) => {
     const api = editorRef.current?.api;
@@ -1799,8 +1982,9 @@ function App() {
       redoStackRef.current.push(currentSnapshot);
     }
     syncHistoryMeta();
+    syncDirtyState();
     restoreHistoryEntry(target);
-  }, [captureHistoryEntry, restoreHistoryEntry, syncHistoryMeta]);
+  }, [captureHistoryEntry, restoreHistoryEntry, syncDirtyState, syncHistoryMeta]);
 
   const handleRedo = useCallback(() => {
     const stack = redoStackRef.current;
@@ -1812,8 +1996,9 @@ function App() {
       undoStackRef.current.push(currentSnapshot);
     }
     syncHistoryMeta();
+    syncDirtyState();
     restoreHistoryEntry(target);
-  }, [captureHistoryEntry, restoreHistoryEntry, syncHistoryMeta]);
+  }, [captureHistoryEntry, restoreHistoryEntry, syncDirtyState, syncHistoryMeta]);
   // Single authoritative render effect for active tracks — avoids double/triple alphaTab renders
   useEffect(() => {
     if (!score || !editorRef.current || activeTracks.length === 0) return;
@@ -1828,7 +2013,10 @@ function App() {
     editorRef.current.renderTracks(tracksToRender);
   }, [score, orderedTracks, activeTracks]);
 
-  const loadScoreSource = useCallback((source: unknown, options?: { id?: string; fallbackTitle?: string }) => {
+  const loadScoreSource = useCallback((
+    source: unknown,
+    options?: { id?: string; fallbackTitle?: string; fileName?: string; markDirty?: boolean }
+  ) => {
     if (!editorRef.current) return;
 
     if (panReloadTimerRef.current !== null) {
@@ -1840,40 +2028,79 @@ function App() {
     pendingPlaylistLoadRef.current = {
       id,
       source: cloneScoreSource(source),
-      fallbackTitle: options?.fallbackTitle
+      fallbackTitle: options?.fallbackTitle,
+      fileName: options?.fileName,
+      markDirty: options?.markDirty
     };
     editorRef.current.loadScore(cloneScoreSource(source));
   }, []);
 
+  const importScoreFile = useCallback(async (file: File) => {
+    try {
+      const prepared = await prepareImportedFile(file, editorRef.current?.api?.settings);
+      loadScoreSource(prepared.source, {
+        fallbackTitle: prepared.fallbackTitle,
+        fileName: prepared.fileName
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : `Failed to import "${file.name}".`;
+      showToast(message, 'error', 5200);
+    }
+  }, [loadScoreSource, showToast]);
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const data = event.target?.result;
-        if (data instanceof ArrayBuffer) {
-          const header = new Uint8Array(data, 0, Math.min(4, data.byteLength));
-          const isZip =
-            header.length === 4 &&
-            header[0] === 0x50 &&
-            header[1] === 0x4b &&
-            header[2] === 0x03 &&
-            header[3] === 0x04;
-          if (isZip) {
-            const { repairGpBufferIfNeeded } = await import('./utils/gpFileRepair');
-            const prepared = await repairGpBufferIfNeeded(data);
-            loadScoreSource(prepared, { fallbackTitle: file.name });
-          } else {
-            loadScoreSource(data, { fallbackTitle: file.name });
-          }
-        } else if (data) {
-          loadScoreSource(data, { fallbackTitle: file.name });
-        }
-      };
-      reader.readAsArrayBuffer(file);
+      void importScoreFile(file);
       e.target.value = '';
     }
   };
+
+  const handleAppDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer?.types?.includes('Files')) return;
+    event.preventDefault();
+    fileDropDepthRef.current += 1;
+    setIsFileDragActive(true);
+  }, []);
+
+  const handleAppDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer?.types?.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  }, []);
+
+  const handleAppDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer?.types?.includes('Files')) return;
+    event.preventDefault();
+    fileDropDepthRef.current = Math.max(0, fileDropDepthRef.current - 1);
+    if (fileDropDepthRef.current === 0) {
+      setIsFileDragActive(false);
+    }
+  }, []);
+
+  const handleAppDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer?.types?.includes('Files')) return;
+    event.preventDefault();
+    fileDropDepthRef.current = 0;
+    setIsFileDragActive(false);
+
+    const file = event.dataTransfer.files?.[0];
+    if (!file) return;
+    if (!isSupportedScoreFileName(file.name)) {
+      showToast(`Unsupported file "${file.name}". Supported: ${SUPPORTED_IMPORT_SUMMARY}.`, 'error', 5200);
+      return;
+    }
+    void importScoreFile(file);
+  }, [importScoreFile, showToast]);
+
+  const handleEditorError = useCallback((error: unknown) => {
+    const message = error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : 'Unable to load or render this score file.';
+    showToast(message, 'error', 5200);
+  }, [showToast]);
 
   const onScoreLoaded = useCallback((loadedScore: alphaTab.model.Score) => {
     const {
@@ -1956,6 +2183,11 @@ function App() {
     const playlistId = playlistLoad?.id || `song-${playlistIdRef.current += 1}`;
     const playlistSource = playlistLoad?.source || loadedScore;
     const playlistTitle = loadedScore.title || playlistLoad?.fallbackTitle || `Song ${playlistLength + 1}`;
+    const initialDirty = Boolean(playlistLoad?.markDirty);
+    savedUndoDepthRef.current = initialDirty ? null : 0;
+    setHasUnsavedChanges(initialDirty);
+    setLastSavedAt(null);
+    setExportNotice(null);
 
     // Apply display settings without triggering an extra render; the track effect below renders once
     editorRef.current?.applyDisplaySettings({
@@ -1995,13 +2227,15 @@ function App() {
         album: loadedScore.album || '',
         source: playlistSource,
         trackCount: loadedScore.tracks.length,
-        loadedAt: Date.now()
+        loadedAt: Date.now(),
+        isDirty: initialDirty,
+        fileName: playlistLoad?.fileName
       };
 
       if (prev.some(song => song.id === playlistId)) {
         return prev.map(song => (
           song.id === playlistId
-            ? { ...nextSong, loadedAt: song.loadedAt }
+            ? { ...nextSong, loadedAt: song.loadedAt, fileName: nextSong.fileName ?? song.fileName }
             : song
         ));
       }
@@ -2030,10 +2264,24 @@ function App() {
   const switchPlaylistSong = (song: PlaylistSong) => {
     if (song.id === activePlaylistId) return;
     selectTabCell(null, null, null, { render: false });
-    loadScoreSource(song.source, { id: song.id, fallbackTitle: song.title });
+    if (score && activePlaylistId && hasUnsavedChanges) {
+      const outgoingId = activePlaylistId;
+      setPlaylist(prev => prev.map(item => (
+        item.id === outgoingId
+          ? { ...item, source: score, isDirty: true }
+          : item
+      )));
+    }
+    loadScoreSource(song.source, {
+      id: song.id,
+      fallbackTitle: song.title,
+      fileName: song.fileName,
+      markDirty: Boolean(song.isDirty)
+    });
   };
 
   const deletePlaylistSong = (song: PlaylistSong) => {
+    fileHandleMapRef.current.delete(song.id);
     const songIndex = playlist.findIndex(item => item.id === song.id);
     const nextPlaylist = playlist.filter(item => item.id !== song.id);
     setPlaylist(nextPlaylist);
@@ -2043,7 +2291,12 @@ function App() {
     const replacementSong = nextPlaylist[Math.min(songIndex, nextPlaylist.length - 1)] || null;
     if (replacementSong) {
       selectTabCell(null, null, null, { render: false });
-      loadScoreSource(replacementSong.source, { id: replacementSong.id, fallbackTitle: replacementSong.title });
+      loadScoreSource(replacementSong.source, {
+        id: replacementSong.id,
+        fallbackTitle: replacementSong.title,
+        fileName: replacementSong.fileName,
+        markDirty: Boolean(replacementSong.isDirty)
+      });
     } else {
       if (panReloadTimerRef.current !== null) {
         window.clearTimeout(panReloadTimerRef.current);
@@ -2076,6 +2329,10 @@ function App() {
       cachedBaselineRef.current = null;
       undoStackRef.current = [];
       redoStackRef.current = [];
+      savedUndoDepthRef.current = 0;
+      setHasUnsavedChanges(false);
+      setLastSavedAt(null);
+      setExportNotice(null);
       syncHistoryMeta();
       setLoopBarRange(null);
       setIsLoopEnabled(false);
@@ -2203,6 +2460,7 @@ function App() {
     setSelectedNoteSnapshot(createSelectedNoteSnapshot(selectedNoteRef.current));
     setSelectedNoteDetail(createNoteDetailSnapshot(selectedNoteRef.current));
     setSelectedBeatSnapshot(createSelectedBeatSnapshot(selectedBeatRef.current));
+    setSelectedBeatExpression(createBeatExpressionSnapshot(selectedBeatRef.current));
     setSelectedBeatModel(selectedBeatRef.current);
   }, [syncSelectedElementStyles]);
 
@@ -2844,15 +3102,159 @@ function App() {
     }
   }, [applyFretToSelectedCell, deleteNoteAtSelectedCell, selectTabCell]);
 
+  const handleSaveGp = useCallback(async (forceSaveAs = false) => {
+    const curScore = stateRef.current.score;
+    const api = editorRef.current?.api;
+    if (!curScore || !api || isSaving) return;
+
+    setIsSaving(true);
+    try {
+      const baseName = sanitizeFileBaseName(curScore.title || 'untitled-tab');
+      const activeSong = playlist.find(item => item.id === activePlaylistId);
+      const suggestedFileName = activeSong?.fileName && /\.gp$/i.test(activeSong.fileName)
+        ? activeSong.fileName
+        : `${baseName}.gp`;
+      const existingHandle = activePlaylistId ? fileHandleMapRef.current.get(activePlaylistId) ?? null : null;
+
+      const gpBytes = exportScoreToGp7(curScore, api.settings, temporarilyStripSelectionStyles);
+      const result = await saveBytesToDisk(gpBytes, suggestedFileName, 'application/octet-stream', {
+        useFilePicker: forceSaveAs,
+        existingHandle,
+        pickerDescription: 'Guitar Pro 7/8 Score (.gp)',
+        extension: '.gp'
+      });
+
+      if (result.status === 'saved') {
+        if (activePlaylistId && result.handle) {
+          fileHandleMapRef.current.set(activePlaylistId, result.handle);
+        }
+        savedUndoDepthRef.current = undoStackRef.current.length;
+        setHasUnsavedChanges(false);
+        setLastSavedAt(Date.now());
+        if (activePlaylistId) {
+          setPlaylist(prev => prev.map(item => (
+            item.id === activePlaylistId
+              ? { ...item, isDirty: false, fileName: result.fileName }
+              : item
+          )));
+        }
+        const msg = `Saved ${result.fileName}`;
+        showExportNotice(msg);
+        showToast(msg, 'info', 2800);
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to save Guitar Pro file.';
+      showExportNotice(msg);
+      showToast(msg, 'error', 4800);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [activePlaylistId, isSaving, playlist, showExportNotice, showToast, temporarilyStripSelectionStyles]);
+
+  const handleExportMidi = useCallback(async () => {
+    const curScore = stateRef.current.score;
+    const api = editorRef.current?.api;
+    if (!curScore || !api || isSaving) return;
+
+    setIsSaving(true);
+    try {
+      const baseName = sanitizeFileBaseName(curScore.title || 'untitled-tab');
+      const midiBytes = exportScoreToMidi(curScore, api.settings, temporarilyStripSelectionStyles);
+      const result = await saveBytesToDisk(midiBytes, `${baseName}.mid`, 'audio/midi', {
+        pickerDescription: 'MIDI File (.mid)',
+        extension: '.mid'
+      });
+      if (result.status === 'saved') {
+        const msg = `Exported ${result.fileName}`;
+        showExportNotice(msg);
+        showToast(msg, 'info', 2800);
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to export MIDI.';
+      showExportNotice(msg);
+      showToast(msg, 'error', 4800);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [isSaving, showExportNotice, showToast, temporarilyStripSelectionStyles]);
+
+  const handleExportAlphaTex = useCallback(async () => {
+    const curScore = stateRef.current.score;
+    const api = editorRef.current?.api;
+    if (!curScore || !api || isSaving) return;
+
+    setIsSaving(true);
+    try {
+      const baseName = sanitizeFileBaseName(curScore.title || 'untitled-tab');
+      const texString = exportScoreToAlphaTex(curScore, api.settings, temporarilyStripSelectionStyles);
+      const result = await saveBytesToDisk(texString, `${baseName}.atex`, 'text/plain;charset=utf-8', {
+        pickerDescription: 'AlphaTex File (.atex)',
+        extension: '.atex'
+      });
+      if (result.status === 'saved') {
+        const msg = `Exported ${result.fileName}`;
+        showExportNotice(msg);
+        showToast(msg, 'info', 2800);
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to export AlphaTex.';
+      showExportNotice(msg);
+      showToast(msg, 'error', 4800);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [isSaving, showExportNotice, showToast, temporarilyStripSelectionStyles]);
+
+  const handlePrintPdf = useCallback(() => {
+    const api = editorRef.current?.api;
+    if (!api || !stateRef.current.score) return;
+    const restoreStyles = temporarilyStripSelectionStyles();
+    try {
+      api.print();
+    } finally {
+      window.setTimeout(() => restoreStyles(), 250);
+    }
+  }, [temporarilyStripSelectionStyles]);
+
+  const handleCreateBlankSong = useCallback((options: Omit<BlankScoreOptions, 'showStandardNotation' | 'showTablature'>) => {
+    const blankScore = createBlankScore(
+      {
+        ...options,
+        showStandardNotation: stateRef.current.showStandardNotation,
+        showTablature: stateRef.current.showTablature
+      },
+      editorRef.current?.api?.settings
+    );
+    loadScoreSource(blankScore, {
+      fallbackTitle: options.title,
+      markDirty: true
+    });
+    showToast(`Created "${options.title}"`, 'info', 2600);
+  }, [loadScoreSource, showToast]);
+
   // Bind global keyboard shortcuts once on mount
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (deleteTrackDialogRef.current?.open || addTrackDialogRef.current?.open) return;
+      if (
+        deleteTrackDialogRef.current?.open ||
+        addTrackDialogRef.current?.open ||
+        isNewSongDialogOpen ||
+        isTunerDialogOpen
+      ) {
+        return;
+      }
       if (isTypingTarget(e.target)) return;
 
       const isMod = e.ctrlKey || e.metaKey;
       if (isMod && !e.altKey) {
         const lower = e.key.toLowerCase();
+        if (lower === 's') {
+          if (stateRef.current.score) {
+            e.preventDefault();
+            void handleSaveGp(e.shiftKey);
+          }
+          return;
+        }
         if (lower === 'z' && !e.shiftKey) {
           e.preventDefault();
           handleUndo();
@@ -3082,8 +3484,11 @@ function App() {
     handleCutBeat,
     handlePaste,
     handleRedo,
+    handleSaveGp,
     handleStepNonStringBeat,
     handleUndo,
+    isNewSongDialogOpen,
+    isTunerDialogOpen,
     moveSelectedNoteBy,
     moveTabCursorHorizontal,
     moveTabCursorVertical,
@@ -4317,13 +4722,126 @@ function App() {
     commitStructuralBarEdit(0);
   }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot]);
 
+  const handleFillBarWithRests = useCallback(() => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const barIdx = getActiveEditingBarIndex();
+    const staff = selectedBeatRef.current?.voice.bar.staff
+      ?? curScore.tracks.find(t => t.index === stateRef.current.focusedTrackIndex)?.staves[0]
+      ?? curScore.tracks[0]?.staves[0];
+    const bar = staff?.bars[barIdx];
+    const masterBar = curScore.masterBars[barIdx];
+    if (!bar || !masterBar) return;
+
+    recordUndoSnapshot('Fill bar with rests');
+    const changed = fillBarWithRests(bar, masterBar.calculateDuration());
+    if (changed) {
+      commitStructuralBarEdit(barIdx, barIdx);
+      showToast(`Filled bar ${barIdx + 1} with rests`, 'info', 2200);
+    }
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot, showToast]);
+
+  const handleTrimExcessBeats = useCallback(() => {
+    const curScore = stateRef.current.score;
+    if (!curScore) return;
+    const barIdx = getActiveEditingBarIndex();
+    const staff = selectedBeatRef.current?.voice.bar.staff
+      ?? curScore.tracks.find(t => t.index === stateRef.current.focusedTrackIndex)?.staves[0]
+      ?? curScore.tracks[0]?.staves[0];
+    const bar = staff?.bars[barIdx];
+    const masterBar = curScore.masterBars[barIdx];
+    if (!bar || !masterBar) return;
+
+    recordUndoSnapshot('Trim excess beats');
+    const changed = trimExcessBeatsFromBar(bar, masterBar.calculateDuration(), clearNoteLinks);
+    if (changed) {
+      selectTabCell(null, null, null, { render: false });
+      commitStructuralBarEdit(barIdx, barIdx);
+      showToast(`Trimmed excess beats in bar ${barIdx + 1}`, 'info', 2200);
+    }
+  }, [commitStructuralBarEdit, getActiveEditingBarIndex, recordUndoSnapshot, selectTabCell, showToast]);
+
+  /* ---------------- Beat-Level Dynamics & Expression Handlers ---------------- */
+
+  const handleChangeBeatDynamics = useCallback((dynamics: alphaTab.model.DynamicValue) => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    recordUndoSnapshot('Change dynamics', `dyn:${beat.id}`);
+    applyDynamicsToBeat(beat, dynamics);
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleChangeBeatCrescendo = useCallback((crescendo: alphaTab.model.CrescendoType) => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    recordUndoSnapshot('Change crescendo');
+    beat.crescendo = crescendo;
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleChangeBeatBrush = useCallback((brushType: alphaTab.model.BrushType) => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    recordUndoSnapshot('Change brush/arpeggio');
+    beat.brushType = brushType;
+    beat.brushDuration = brushType === alphaTab.model.BrushType.None ? 0 : 60;
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleChangeBeatPickStroke = useCallback((pickStroke: alphaTab.model.PickStroke) => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    recordUndoSnapshot('Change pick stroke');
+    beat.pickStroke = pickStroke;
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleChangeBeatTremolo = useCallback((marks: number, style: alphaTab.model.TremoloPickingStyle) => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    recordUndoSnapshot('Change tremolo picking');
+    applyTremoloToBeat(beat, marks, style);
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleApplyWhammyPreset = useCallback((presetId: string) => {
+    const beat = selectedBeatRef.current;
+    const preset = WHAMMY_PRESETS.find(p => p.id === presetId);
+    if (!beat || !preset) return;
+    recordUndoSnapshot('Apply whammy bar');
+    applyWhammyPointsToBeat(beat, preset.points, preset.whammyType);
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleApplyCustomWhammyPoints = useCallback((points: Array<{ offset: number; value: number }>) => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    recordUndoSnapshot('Edit whammy curve', `whammy:${beat.id}`);
+    applyWhammyPointsToBeat(beat, points, alphaTab.model.WhammyType.Custom);
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
+  const handleClearWhammy = useCallback(() => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    recordUndoSnapshot('Clear whammy bar');
+    applyWhammyPointsToBeat(beat, [], alphaTab.model.WhammyType.None);
+    rerenderEditedNote(beat.voice.bar.index);
+  }, [recordUndoSnapshot, rerenderEditedNote]);
+
   const isTechniqueActive = (technique: TechniqueId) => {
     if (!selectedNote) return false;
     return selectedNote[technique];
   };
 
   const loadDemo = () => {
-    loadScoreSource('https://www.alphatab.net/files/canon.gp', { fallbackTitle: 'Canon Rock' });
+    try {
+      const demoScore = createDemoScore(editorRef.current?.api?.settings);
+      loadScoreSource(demoScore, { fallbackTitle: DEMO_SONG_TITLE });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to load demo song.';
+      showToast(message, 'error', 4800);
+    }
   };
 
   const switchAppView = (nextView: 'main' | 'preferences') => {
@@ -4345,7 +4863,14 @@ function App() {
   };
 
   return (
-    <div className={`app-container ${themeMode}-theme`} ref={appContainerRef}>
+    <div
+      className={`app-container ${themeMode}-theme ${isFileDragActive ? 'file-drag-active' : ''}`}
+      ref={appContainerRef}
+      onDragEnter={handleAppDragEnter}
+      onDragOver={handleAppDragOver}
+      onDragLeave={handleAppDragLeave}
+      onDrop={handleAppDrop}
+    >
       <ToolbarTooltipPortalProvider value={tooltipPortal}>
       <main className="main-content">
         <header className="toolbar">
@@ -4474,7 +4999,12 @@ function App() {
                 />
               )}
               <div className="song-title-copy">
-                <strong>{songTitle}</strong>
+                <strong>
+                  {songTitle}
+                  {score && hasUnsavedChanges && (
+                    <span className="unsaved-dot" title="Unsaved changes" aria-label="Unsaved changes" />
+                  )}
+                </strong>
                 <span>{songArtist}</span>
               </div>
             </div>
@@ -4586,6 +5116,16 @@ function App() {
               <Icon name="fretboard" />
             </ToolbarButton>
 
+            <ToolbarButton
+              className={`icon-button count-in-toggle-button ${isTunerDialogOpen ? 'active' : ''}`}
+              onClick={() => setIsTunerDialogOpen(true)}
+              aria-pressed={isTunerDialogOpen}
+              aria-label="Chromatic tuner"
+              tooltip="Open chromatic tuner"
+            >
+              <Icon name="tuner" />
+            </ToolbarButton>
+
             <button
               type="button"
               className={[
@@ -4629,6 +5169,7 @@ function App() {
               onGlobalTransposeChange={handleGlobalTransposeChange}
               showFretboard={showFretboard}
               onToggleFretboard={handleToggleFretboard}
+              onOpenTuner={() => setIsTunerDialogOpen(true)}
             />
           </div>
 
@@ -4661,11 +5202,56 @@ function App() {
           </div>
 
           <div className="file-actions" role="group" aria-label="File and view actions">
-            <ToolbarButton className="ghost-button" onClick={loadDemo} tooltip="Load demo song (Canon Rock)">Demo</ToolbarButton>
+            <ToolbarButton className="ghost-button" onClick={loadDemo} tooltip={`Load built-in demo song (${DEMO_SONG_TITLE})`}>Demo</ToolbarButton>
+            <ToolbarButton
+              className="ghost-button toolbar-new-song-button"
+              onClick={() => setIsNewSongDialogOpen(true)}
+              tooltip="Create a new blank song"
+              aria-label="New blank song"
+            >
+              <Icon name="file-plus" />
+              New
+            </ToolbarButton>
+            <button
+              type="button"
+              className={[
+                'save-trigger-button',
+                score && hasUnsavedChanges ? 'has-unsaved' : ''
+              ].filter(Boolean).join(' ')}
+              title={
+                !score
+                  ? 'Load or create a song to save or export'
+                  : hasUnsavedChanges
+                    ? 'Save & Export (unsaved changes)'
+                    : 'Save & Export (Ctrl+S)'
+              }
+              aria-label={hasUnsavedChanges ? 'Save and export (unsaved changes)' : 'Save and export'}
+              {...({ popovertarget: savePopoverId } as Record<string, string>)}
+            >
+              <Icon name="save" />
+              <span>Save</span>
+              {score && hasUnsavedChanges && <i className="unsaved-dot" aria-hidden="true" />}
+            </button>
+            <Suspense fallback={null}>
+              <SaveExportPopover
+                popoverId={savePopoverId}
+                scoreLoaded={Boolean(score)}
+                songTitle={songTitle}
+                hasUnsavedChanges={hasUnsavedChanges}
+                lastSavedAt={lastSavedAt}
+                exportNotice={exportNotice}
+                isSaving={isSaving}
+                onSaveGp={() => void handleSaveGp(false)}
+                onSaveGpAs={() => void handleSaveGp(true)}
+                onExportMidi={() => void handleExportMidi()}
+                onExportAlphaTex={() => void handleExportAlphaTex()}
+                onPrintPdf={handlePrintPdf}
+              />
+            </Suspense>
             <ToolbarButton
               className="file-input-label"
               onClick={() => toolbarFileInputRef.current?.click()}
-              tooltip="Open a Guitar Pro file (.gp, .gp3, .gp4, .gp5, .gpx)"
+              tooltip={`Open a score file (${SUPPORTED_IMPORT_SUMMARY})`}
             >
               <img src={assetPath('music-icons/icons8-rhythm-100.png')} alt="" width={100} height={100} decoding="async" />
               Load song
@@ -4673,7 +5259,7 @@ function App() {
             <input
               ref={toolbarFileInputRef}
               type="file"
-              accept=".gp,.gp3,.gp4,.gp5,.gpx"
+              accept={SUPPORTED_IMPORT_ACCEPT}
               onChange={handleFileChange}
               tabIndex={-1}
               aria-hidden="true"
@@ -5130,10 +5716,13 @@ function App() {
                       </ol>
                       <div className="getting-started-actions">
                         <button className="ghost-button" type="button" onClick={loadDemo}>Demo</button>
-                        <label className="file-input-label">
+                        <button className="ghost-button" type="button" onClick={() => setIsNewSongDialogOpen(true)}>
+                          New blank song
+                        </button>
+                        <label className="file-input-label" title={SUPPORTED_IMPORT_SUMMARY}>
                           <img src={assetPath('music-icons/icons8-rhythm-100.png')} alt="" width={100} height={100} decoding="async" />
                           Load song
-                          <input type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx" onChange={handleFileChange} />
+                          <input type="file" accept={SUPPORTED_IMPORT_ACCEPT} onChange={handleFileChange} />
                         </label>
                       </div>
                     </div>
@@ -5150,6 +5739,7 @@ function App() {
                   onActiveBeatsChanged={handleActiveBeatsChanged}
                   onPlayerFinished={advanceSpeedTrainerOnLoopWrap}
                   onSheetPlaybackRangeSelected={handleSheetPlaybackRangeSelected}
+                  onError={handleEditorError}
                 />
                 </div>
               </div>
@@ -5415,7 +6005,18 @@ function App() {
                   </section>
 
                   <section className="panel-section collapsible-panel-section">
-                    {renderSidebarSectionHeader('bar', `Bar / Measure (${(selectedBeat ? selectedBeat.barNumber : currentBarIndex + 1)})`)}
+                    {renderSidebarSectionHeader(
+                      'bar',
+                      `Bar / Measure (${(selectedBeat ? selectedBeat.barNumber : currentBarIndex + 1)})`,
+                      invalidBarCount > 0 ? (
+                        <span
+                          className="section-warning-badge"
+                          title={`${invalidBarCount} ${invalidBarCount === 1 ? 'bar has' : 'bars have'} a beat duration mismatch`}
+                        >
+                          {invalidBarCount}
+                        </span>
+                      ) : undefined
+                    )}
                     <div
                       className="collapsible-section-content"
                       id={getSidebarSectionContentId('bar')}
@@ -5426,9 +6027,12 @@ function App() {
                           <BarEditorSection
                             score={score}
                             activeBarIndex={selectedBeat ? selectedBeat.barNumber - 1 : currentBarIndex}
-                            activeStaff={selectedBeatModel?.voice.bar.staff ?? selectedTrack?.staves[0] ?? null}
+                            activeStaff={activeStaffForValidation}
                             scoreEditRevision={scoreEditRevision}
                             hasBarClipboard={clipboard?.kind === 'bar'}
+                            barValidations={activeStaffBarValidations}
+                            onFillBarWithRests={handleFillBarWithRests}
+                            onTrimExcessBeats={handleTrimExcessBeats}
                             onSelectBarIndex={handleSelectBarFromEditor}
                             onInsertBar={handleInsertBar}
                             onDuplicateBar={handleDuplicateBar}
@@ -5689,6 +6293,33 @@ function App() {
                     </section>
                   )}
 
+                  {selectedBeat && selectedBeatExpression && (
+                    <section className="panel-section collapsible-panel-section">
+                      {renderSidebarSectionHeader('expression', 'Dynamics & Expression')}
+                      <div
+                        className="collapsible-section-content compact-section"
+                        id={getSidebarSectionContentId('expression')}
+                        hidden={isSidebarSectionCollapsed('expression')}
+                      >
+                        {!isSidebarSectionCollapsed('expression') && (
+                          <Suspense fallback={null}>
+                            <BeatExpressionEditor
+                              expression={selectedBeatExpression}
+                              onChangeDynamics={handleChangeBeatDynamics}
+                              onChangeCrescendo={handleChangeBeatCrescendo}
+                              onChangeBrush={handleChangeBeatBrush}
+                              onChangePickStroke={handleChangeBeatPickStroke}
+                              onChangeTremolo={handleChangeBeatTremolo}
+                              onApplyWhammyPreset={handleApplyWhammyPreset}
+                              onApplyCustomWhammyPoints={handleApplyCustomWhammyPoints}
+                              onClearWhammy={handleClearWhammy}
+                            />
+                          </Suspense>
+                        )}
+                      </div>
+                    </section>
+                  )}
+
                   <section className="panel-section collapsible-panel-section">
                     {renderSidebarSectionHeader('technique', 'Technique')}
                     <div
@@ -5792,7 +6423,10 @@ function App() {
                                 <span className="playlist-index">{index + 1}</span>
                               )}
                               <span className="playlist-meta">
-                                <strong>{song.title}</strong>
+                                <strong>
+                                  {song.title}
+                                  {song.isDirty && <span className="unsaved-dot inline" title="Unsaved changes" aria-label="Unsaved changes" />}
+                                </strong>
                                 <small>
                                   {song.artist}
                                   {song.album ? ` - ${song.album}` : ''}
@@ -5819,11 +6453,21 @@ function App() {
                       <span>Open a Guitar Pro file to add it here.</span>
                     </div>
                   )}
-                  <label className="playlist-load-button">
-                    <Icon name="plus" />
-                    Add song to playlist
-                    <input type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx" onChange={handleFileChange} />
-                  </label>
+                  <div className="playlist-action-buttons">
+                    <button
+                      type="button"
+                      className="playlist-load-button secondary"
+                      onClick={() => setIsNewSongDialogOpen(true)}
+                    >
+                      <Icon name="file-plus" />
+                      New blank song
+                    </button>
+                    <label className="playlist-load-button" title={SUPPORTED_IMPORT_SUMMARY}>
+                      <Icon name="plus" />
+                      Add song to playlist
+                      <input type="file" accept={SUPPORTED_IMPORT_ACCEPT} onChange={handleFileChange} />
+                    </label>
+                  </div>
                 </section>
               )}
             </aside>
@@ -6098,6 +6742,52 @@ function App() {
           </div>
         </form>
       </dialog>
+
+      <Suspense fallback={null}>
+        <NewSongDialog
+          isOpen={isNewSongDialogOpen}
+          defaultInstrumentId={getDefaultInstrumentIdForTrackType(defaultTrackType)}
+          onClose={() => setIsNewSongDialogOpen(false)}
+          onCreate={handleCreateBlankSong}
+        />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <TunerDialog
+          isOpen={isTunerDialogOpen}
+          activeTrack={selectedTrack}
+          globalTransposeSemitones={globalTransposeSemitones}
+          onRequestPausePlayback={() => {
+            if (stateRef.current.isPlaying) {
+              editorRef.current?.playPause();
+            }
+          }}
+          onClose={() => setIsTunerDialogOpen(false)}
+        />
+      </Suspense>
+
+      {isFileDragActive && (
+        <div className="file-drop-overlay" aria-live="polite">
+          <div className="file-drop-overlay-card">
+            <Icon name="file-plus" />
+            <strong>Drop score file to open</strong>
+            <span>{SUPPORTED_IMPORT_SUMMARY}</span>
+          </div>
+        </div>
+      )}
+
+      {toastBanner && (
+        <div className={`app-toast-banner ${toastBanner.kind}`} role={toastBanner.kind === 'error' ? 'alert' : 'status'}>
+          <span>{toastBanner.message}</span>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setToastBanner(null)}
+          >
+            ×
+          </button>
+        </div>
+      )}
       </ToolbarTooltipPortalProvider>
       <div className="toolbar-tooltip-portal" ref={setTooltipPortal} />
     </div>

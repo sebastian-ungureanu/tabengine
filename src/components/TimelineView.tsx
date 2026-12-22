@@ -1,12 +1,15 @@
 import React, { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import InstrumentIcon from './InstrumentIcon';
+import { validateBarDuration, type BarDurationStatus } from '../utils/barValidation';
 import { getInstrumentCategory, INSTRUMENT_COLORS } from '../utils/instruments';
 import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick, getTracksInOrder, type ScoreBarTiming } from '../utils/scoreUtils';
 
 interface BarState {
     hasNotes: boolean;
     index: number;
+    durationStatus: BarDurationStatus;
+    durationSummary: string;
 }
 
 interface MidiNoteEvent {
@@ -393,6 +396,20 @@ const TimelineBarsCanvas = memo(({
                 }
             }
 
+            // Batch 3: bar duration validation top accent strip
+            ctx.globalAlpha = 0.95;
+            for (let i = 0; i < barStates.length; i++) {
+                const status = barStates[i].durationStatus;
+                if (status === 'ok') continue;
+                const pos = barPositions[i];
+                if (!pos) continue;
+                const x = (pos.leftPct / 100) * width;
+                const rawW = (pos.widthPct / 100) * width;
+                const w = rawW > 2.5 ? rawW - 1 : Math.max(1.5, rawW);
+                ctx.fillStyle = status === 'overflow' ? '#ef4444' : '#f59e0b';
+                ctx.fillRect(x, blockY, w, 3);
+            }
+
             ctx.globalAlpha = 1;
         };
 
@@ -420,13 +437,22 @@ const TimelineBarsCanvas = memo(({
         const nextBar = findBarIndexAtTick(barStartTicks, Math.floor(pct * totalTicks));
         if (nextBar !== hoveredBarRef.current) {
             hoveredBarRef.current = nextBar;
+            const state = barStates[nextBar];
+            if (state && state.durationStatus !== 'ok') {
+                canvas.title = `Bar ${nextBar + 1}: ${state.durationSummary}`;
+            } else {
+                canvas.title = '';
+            }
             scheduleRedraw();
         }
-    }, [barStartTicks, totalTicks, scheduleRedraw]);
+    }, [barStates, barStartTicks, totalTicks, scheduleRedraw]);
 
     const handleMouseLeave = useCallback(() => {
         if (hoveredBarRef.current !== -1) {
             hoveredBarRef.current = -1;
+            if (canvasRef.current) {
+                canvasRef.current.title = '';
+            }
             scheduleRedraw();
         }
     }, [scheduleRedraw]);
@@ -683,7 +709,13 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                         }
                     }
                 }
-                barStates[i] = { hasNotes, index: i };
+                const validation = validateBarDuration(track.staves[0]?.bars[i], score.masterBars[i], i);
+                barStates[i] = {
+                    hasNotes,
+                    index: i,
+                    durationStatus: validation.status,
+                    durationSummary: validation.summary
+                };
             }
 
             const pitchRange = Number.isFinite(minPitch) && Number.isFinite(maxPitch)

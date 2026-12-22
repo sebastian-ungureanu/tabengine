@@ -25,6 +25,7 @@ export interface AlphaTabEditorProps {
   onActiveBeatsChanged?: (beats: alphaTab.model.Beat[]) => void;
   onPlayerFinished?: () => void;
   onSheetPlaybackRangeSelected?: (range: { startTick: number; endTick: number } | null) => void;
+  onError?: (error: unknown) => void;
 }
 
 export interface DisplaySettingsOptions {
@@ -235,9 +236,6 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
   const barStartTicksRef = useRef<number[]>([]);
   const lastScrolledMasterBarRef = useRef<alphaTab.rendering.MasterBarBounds | null>(null);
   const isPointerDownOnSurfaceRef = useRef(false);
-  const playerReadyRef = useRef(false);
-  const soundFontRequestedRef = useRef(false);
-  const soundFontLoadedRequestedRef = useRef(false);
   const midiReloadTimerRef = useRef<number | null>(null);
   const pendingMidiPreserveTickRef = useRef(true);
   const pendingSeekScrollTickRef = useRef<number | null>(null);
@@ -267,14 +265,6 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     const found = container.querySelector('.at-surface') as HTMLElement | null;
     surfaceRef.current = found;
     return found;
-  }, []);
-
-  const ensureSoundFontLoaded = useCallback(() => {
-    soundFontRequestedRef.current = true;
-    const api = apiRef.current;
-    if (!api || !playerReadyRef.current || soundFontLoadedRequestedRef.current) return;
-    soundFontLoadedRequestedRef.current = true;
-    api.loadSoundFont(assetPath('alphatab/soundfont/sonivox.sf3'), false);
   }, []);
 
   const syncSheetLoopHighlight = useCallback((
@@ -311,7 +301,6 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     const api = apiRef.current;
     if (!api?.score) return;
 
-    ensureSoundFontLoaded();
     barStartTicksRef.current = computeBarTiming(api.score).barStartTicks;
     const wasPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
     if (preserveTick) {
@@ -319,7 +308,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     }
     pendingResumePlaybackRef.current = resumePlayback || wasPlaying;
     api.loadMidiForScore();
-  }, [ensureSoundFontLoaded]);
+  }, []);
 
   const updateTabCursorOverlay = useRef(() => {
     const cursorEl = tabCursorRef.current;
@@ -399,6 +388,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       },
       player: {
         playerMode: alphaTab.PlayerMode.EnabledAutomatic,
+        soundFont: assetPath('alphatab/soundfont/sonivox.sf3'),
         enableCursor: true,
         enableAnimatedBeatCursor: false,
         enableElementHighlighting: true,
@@ -504,38 +494,17 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     };
 
     apiRef.current = api;
-    playerReadyRef.current = false;
-    soundFontRequestedRef.current = false;
-    soundFontLoadedRequestedRef.current = false;
-
-    api.playerReady.on(() => {
-      if (isDisposed) return;
-      playerReadyRef.current = true;
-      if (soundFontRequestedRef.current && !soundFontLoadedRequestedRef.current) {
-        soundFontLoadedRequestedRef.current = true;
-        api.loadSoundFont(assetPath('alphatab/soundfont/sonivox.sf3'), false);
-      }
-    });
-
-    // Warm up the compressed SF3 soundfont during idle time after initial paint
-    // so first playback is instant without competing with initial LCP assets.
-    let idleWarmupId: number | null = null;
-    const scheduleWarmup = () => {
-      if (isDisposed || soundFontRequestedRef.current) return;
-      ensureSoundFontLoaded();
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      idleWarmupId = window.requestIdleCallback(scheduleWarmup, { timeout: 2500 });
-    } else {
-      idleWarmupId = window.setTimeout(scheduleWarmup, 1200);
-    }
 
     api.scoreLoaded.on((score) => {
       if (isDisposed) return;
       lastScrolledMasterBarRef.current = null;
       barStartTicksRef.current = computeBarTiming(score).barStartTicks;
-      ensureSoundFontLoaded();
       propsRef.current.onScoreLoaded?.(score);
+    });
+
+    api.error.on((error) => {
+      if (isDisposed) return;
+      propsRef.current.onError?.(error);
     });
 
     api.midiLoaded.on(() => {
@@ -736,14 +705,6 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       container.removeEventListener('mousedown', handleSurfaceMouseDown);
       scrollElement?.removeEventListener('mousedown', handleScrollBackdropMouseDown);
       window.removeEventListener('mouseup', handleWindowMouseUp);
-      if (idleWarmupId !== null) {
-        if (typeof window.cancelIdleCallback === 'function') {
-          window.cancelIdleCallback(idleWarmupId);
-        } else {
-          window.clearTimeout(idleWarmupId);
-        }
-        idleWarmupId = null;
-      }
       if (midiReloadTimerRef.current !== null) {
         window.clearTimeout(midiReloadTimerRef.current);
         midiReloadTimerRef.current = null;
@@ -754,9 +715,6 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       }
       surfaceRef.current = null;
       lastScrolledMasterBarRef.current = null;
-      playerReadyRef.current = false;
-      soundFontRequestedRef.current = false;
-      soundFontLoadedRequestedRef.current = false;
       pendingSeekScrollTickRef.current = null;
       pendingPostRenderScrollRef.current = false;
       pendingRestoreTickRef.current = null;
@@ -768,7 +726,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       api.destroy();
       apiRef.current = null;
     };
-  }, [ensureSoundFontLoaded, getCachedSurface, syncSheetLoopHighlight]);
+  }, [getCachedSurface, syncSheetLoopHighlight]);
 
   useImperativeHandle(ref, () => ({
     loadScore: (data: unknown, trackIndices?: number[]) => {
@@ -782,7 +740,6 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       pendingResumePlaybackRef.current = false;
       appliedLoopRangeRef.current = null;
       appliedIsLoopingRef.current = false;
-      ensureSoundFontLoaded();
       apiRef.current?.load(data, trackIndices);
     },
     clearScore: () => {
@@ -813,7 +770,6 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     playPause: () => {
       const api = apiRef.current;
       if (!api) return;
-      ensureSoundFontLoaded();
       if (midiReloadTimerRef.current !== null) {
         const isCurrentlyPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
         executeMidiReload(pendingMidiPreserveTickRef.current, !isCurrentlyPlaying);
@@ -1022,7 +978,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     get api() {
       return apiRef.current;
     }
-  }), [ensureSoundFontLoaded, executeMidiReload, syncSheetLoopHighlight]);
+  }), [executeMidiReload, syncSheetLoopHighlight]);
 
   return (
     <div className="at-container">

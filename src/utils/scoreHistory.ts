@@ -164,9 +164,15 @@ export interface SerializedClipboardBeat {
   deadSlapped: boolean;
   graceType: alphaTab.model.GraceType;
   brushType: alphaTab.model.BrushType;
+  brushDuration?: number;
   vibrato: alphaTab.model.VibratoType;
   pickStroke: alphaTab.model.PickStroke;
   dynamics: alphaTab.model.DynamicValue;
+  showDynamics?: boolean;
+  crescendo?: alphaTab.model.CrescendoType;
+  tremoloPicking?: { marks: number; style: alphaTab.model.TremoloPickingStyle } | null;
+  whammyBarType?: alphaTab.model.WhammyType;
+  whammyBarPoints?: Array<{ offset: number; value: number }>;
   slap: boolean;
   pop: boolean;
   tap: boolean;
@@ -248,9 +254,19 @@ export const serializeBeatForClipboard = (beat: alphaTab.model.Beat): Serialized
     deadSlapped: beat.deadSlapped,
     graceType: beat.graceType,
     brushType: beat.brushType,
+    brushDuration: beat.brushDuration,
     vibrato: beat.vibrato,
     pickStroke: beat.pickStroke,
     dynamics: beat.dynamics,
+    showDynamics: beat.showDynamics,
+    crescendo: beat.crescendo,
+    tremoloPicking: beat.tremoloPicking
+      ? { marks: beat.tremoloPicking.marks, style: beat.tremoloPicking.style }
+      : null,
+    whammyBarType: beat.whammyBarType,
+    whammyBarPoints: beat.whammyBarPoints
+      ? beat.whammyBarPoints.map(bp => ({ offset: bp.offset, value: bp.value }))
+      : [],
     slap: beat.slap,
     pop: beat.pop,
     tap: beat.tap,
@@ -326,9 +342,45 @@ export const applyClipboardBeatToTarget = (
   targetBeat.deadSlapped = source.deadSlapped;
   targetBeat.graceType = source.graceType;
   targetBeat.brushType = source.brushType;
+  targetBeat.brushDuration = source.brushDuration ?? 0;
   targetBeat.vibrato = source.vibrato;
   targetBeat.pickStroke = source.pickStroke;
   targetBeat.dynamics = source.dynamics;
+  targetBeat.showDynamics = source.showDynamics;
+  targetBeat.crescendo = source.crescendo ?? alphaTab.model.CrescendoType.None;
+  if (source.tremoloPicking && source.tremoloPicking.marks > 0) {
+    const tremolo = new alphaTab.model.TremoloPickingEffect();
+    tremolo.marks = source.tremoloPicking.marks;
+    tremolo.style = source.tremoloPicking.style;
+    targetBeat.tremoloPicking = tremolo;
+  } else {
+    targetBeat.tremoloPicking = undefined;
+  }
+  if (
+    targetIsStringed &&
+    source.whammyBarType !== undefined &&
+    source.whammyBarType !== alphaTab.model.WhammyType.None &&
+    source.whammyBarPoints &&
+    source.whammyBarPoints.length > 0
+  ) {
+    targetBeat.whammyBarType = source.whammyBarType;
+    targetBeat.whammyBarPoints = [];
+    let maxPt: alphaTab.model.BendPoint | null = null;
+    let minPt: alphaTab.model.BendPoint | null = null;
+    for (const pt of source.whammyBarPoints) {
+      const bp = new alphaTab.model.BendPoint(pt.offset, pt.value);
+      targetBeat.addWhammyBarPoint(bp);
+      if (!maxPt || bp.value > maxPt.value) maxPt = bp;
+      if (!minPt || bp.value < minPt.value) minPt = bp;
+    }
+    targetBeat.maxWhammyPoint = maxPt;
+    targetBeat.minWhammyPoint = minPt;
+  } else {
+    targetBeat.whammyBarType = alphaTab.model.WhammyType.None;
+    targetBeat.whammyBarPoints = null;
+    targetBeat.maxWhammyPoint = null;
+    targetBeat.minWhammyPoint = null;
+  }
   targetBeat.slap = source.slap;
   targetBeat.pop = source.pop;
   targetBeat.tap = source.tap;

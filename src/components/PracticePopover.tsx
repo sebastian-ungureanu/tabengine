@@ -32,6 +32,7 @@ export interface PracticePopoverProps {
   onGlobalTransposeChange: (semitones: number) => void;
   showFretboard: boolean;
   onToggleFretboard: () => void;
+  onOpenTuner: () => void;
 }
 
 export const PracticePopover = memo(({
@@ -55,7 +56,8 @@ export const PracticePopover = memo(({
   globalTransposeSemitones,
   onGlobalTransposeChange,
   showFretboard,
-  onToggleFretboard
+  onToggleFretboard,
+  onOpenTuner
 }: PracticePopoverProps) => {
   const uid = useId();
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -170,6 +172,20 @@ export const PracticePopover = memo(({
             checked={showFretboard}
             onChange={onToggleFretboard}
           />
+        </div>
+
+        <div className="practice-toggle-row">
+          <span>Chromatic Tuner</span>
+          <button
+            type="button"
+            className="practice-inline-button"
+            onClick={() => {
+              popoverRef.current?.hidePopover?.();
+              onOpenTuner();
+            }}
+          >
+            Open Tuner
+          </button>
         </div>
       </div>
 

@@ -1,5 +1,6 @@
-import { memo, useEffect, useId, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useState } from 'react';
 import * as alphaTab from '@coderline/alphatab';
+import type { BarDurationValidation } from '../utils/barValidation';
 import {
   getBarTempoAutomationValue,
   KEY_SIGNATURE_OPTIONS,
@@ -12,6 +13,9 @@ export interface BarEditorSectionProps {
   activeStaff: alphaTab.model.Staff | null;
   scoreEditRevision: number;
   hasBarClipboard: boolean;
+  barValidations: BarDurationValidation[];
+  onFillBarWithRests: () => void;
+  onTrimExcessBeats: () => void;
   onSelectBarIndex: (barIndex: number) => void;
   onInsertBar: (position: 'before' | 'after') => void;
   onDuplicateBar: () => void;
@@ -50,6 +54,9 @@ export const BarEditorSection = memo(({
   activeStaff,
   scoreEditRevision,
   hasBarClipboard,
+  barValidations,
+  onFillBarWithRests,
+  onTrimExcessBeats,
   onSelectBarIndex,
   onInsertBar,
   onDuplicateBar,
@@ -83,6 +90,23 @@ export const BarEditorSection = memo(({
   const [tempoInput, setTempoInput] = useState('');
   const [sectionTextInput, setSectionTextInput] = useState('');
   const [sectionMarkerInput, setSectionMarkerInput] = useState('');
+
+  const currentValidation = barValidations[safeBarIdx] ?? null;
+  const invalidBarIndices = useMemo(() => {
+    const indices: number[] = [];
+    for (let i = 0; i < barValidations.length; i++) {
+      if (barValidations[i].status !== 'ok') {
+        indices.push(barValidations[i].barIndex);
+      }
+    }
+    return indices;
+  }, [barValidations]);
+
+  const jumpToNextInvalidBar = () => {
+    if (invalidBarIndices.length === 0) return;
+    const next = invalidBarIndices.find(idx => idx > safeBarIdx) ?? invalidBarIndices[0];
+    onSelectBarIndex(next);
+  };
 
   useEffect(() => {
     setTempoInput(barTempo !== null ? String(barTempo) : '');
@@ -155,6 +179,48 @@ export const BarEditorSection = memo(({
           ›
         </button>
       </div>
+
+      {/* Bar Duration Validation Indicator */}
+      {currentValidation && (
+        <div
+          className={`bar-validation-banner ${currentValidation.status}`}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="bar-validation-copy">
+            <strong>
+              {currentValidation.status === 'ok'
+                ? 'Timing OK'
+                : currentValidation.status === 'incomplete'
+                  ? 'Incomplete Bar'
+                  : 'Bar Overflow'}
+            </strong>
+            <span>{currentValidation.summary}</span>
+          </div>
+          {currentValidation.status === 'incomplete' && (
+            <button type="button" onClick={onFillBarWithRests}>
+              Fill rests
+            </button>
+          )}
+          {currentValidation.status === 'overflow' && (
+            <button type="button" onClick={onTrimExcessBeats}>
+              Trim excess
+            </button>
+          )}
+        </div>
+      )}
+
+      {invalidBarIndices.length > 0 && (
+        <div className="bar-validation-summary-row">
+          <span>
+            {invalidBarIndices.length}{' '}
+            {invalidBarIndices.length === 1 ? 'bar has' : 'bars have'} timing issues
+          </span>
+          <button type="button" onClick={jumpToNextInvalidBar}>
+            Next issue ›
+          </button>
+        </div>
+      )}
 
       {/* Structural Actions */}
       <div className="edit-subsection">

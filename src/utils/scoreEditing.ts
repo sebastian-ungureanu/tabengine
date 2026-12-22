@@ -1,4 +1,10 @@
 import * as alphaTab from '@coderline/alphatab';
+import {
+  BAR_DURATION_TOLERANCE_TICKS,
+  computeBeatDurationTicks,
+  createRestBeatsForTicks,
+  getLargestDurationFittingTicks
+} from './barValidation';
 import { applyClipboardBarToTarget, serializeBeatForClipboard } from './scoreHistory';
 
 /* ---------------- Structural Bar / MasterBar Operations ---------------- */
@@ -52,10 +58,10 @@ export const insertBarInScore = (
         newBar.keySignatureType = refBar.keySignatureType;
       }
       const voice = new alphaTab.model.Voice();
-      const restBeat = new alphaTab.model.Beat();
-      restBeat.duration = alphaTab.model.Duration.Whole;
-      restBeat.isEmpty = false;
-      voice.addBeat(restBeat);
+      const restBeats = createRestBeatsForTicks(newMasterBar.calculateDuration());
+      for (const restBeat of restBeats) {
+        voice.addBeat(restBeat);
+      }
       newBar.addVoice(voice);
 
       staff.bars.splice(insertIndex, 0, newBar);
@@ -560,4 +566,247 @@ export const togglePitchedNoteOnBeat = (
   beat.isEmpty = false;
   beat.addNote(note);
   return note;
+};
+
+/* ---------------- Bar Duration Auto-Fix Helpers ---------------- */
+
+export const fillBarWithRests = (
+  bar: alphaTab.model.Bar,
+  expectedTicks: number
+): boolean => {
+  let voice = bar.voices[0];
+  if (!voice) {
+    voice = new alphaTab.model.Voice();
+    bar.addVoice(voice);
+  }
+
+  let actualTicks = 0;
+  for (let i = 0; i < voice.beats.length; i++) {
+    actualTicks += computeBeatDurationTicks(voice.beats[i]);
+  }
+
+  if (
+    voice.beats.length === 1 &&
+    voice.beats[0].isEmpty &&
+    voice.beats[0].notes.length === 0
+  ) {
+    return false;
+  }
+
+  const missingTicks = expectedTicks - actualTicks;
+  if (missingTicks <= BAR_DURATION_TOLERANCE_TICKS) {
+    return false;
+  }
+
+  const rests = createRestBeatsForTicks(missingTicks);
+  for (const rest of rests) {
+    voice.addBeat(rest);
+  }
+  voice.beats.forEach((b, idx) => {
+    b.index = idx;
+    b.tupletGroup = null;
+  });
+  return true;
+};
+
+export const trimExcessBeatsFromBar = (
+  bar: alphaTab.model.Bar,
+  expectedTicks: number,
+  clearNoteLinksFn: (note: alphaTab.model.Note) => void
+): boolean => {
+  const voice = bar.voices[0];
+  if (!voice || voice.beats.length === 0) return false;
+
+  const getTotalTicks = () => {
+    let sum = 0;
+    for (let i = 0; i < voice.beats.length; i++) {
+      sum += computeBeatDurationTicks(voice.beats[i]);
+    }
+    return sum;
+  };
+
+  let total = getTotalTicks();
+  if (total <= expectedTicks + BAR_DURATION_TOLERANCE_TICKS) {
+    return false;
+  }
+
+  while (voice.beats.length > 1 && total > expectedTicks + BAR_DURATION_TOLERANCE_TICKS) {
+    const removed = voice.beats.pop();
+    if (!removed) break;
+    for (const note of [...removed.notes]) {
+      clearNoteLinksFn(note);
+      removed.removeNote(note);
+    }
+    total = getTotalTicks();
+  }
+
+  if (voice.beats.length === 1 && total > expectedTicks + BAR_DURATION_TOLERANCE_TICKS) {
+    const onlyBeat = voice.beats[0];
+    const fitting = getLargestDurationFittingTicks(expectedTicks);
+    onlyBeat.duration = fitting.duration;
+    onlyBeat.dots = fitting.dots;
+    onlyBeat.tupletNumerator = -1;
+    onlyBeat.tupletDenominator = -1;
+    onlyBeat.tupletGroup = null;
+    total = fitting.ticks;
+  }
+
+  const remainingTicks = expectedTicks - total;
+  if (remainingTicks > BAR_DURATION_TOLERANCE_TICKS) {
+    const rests = createRestBeatsForTicks(remainingTicks);
+    for (const rest of rests) {
+      voice.addBeat(rest);
+    }
+  }
+
+  voice.beats.forEach((b, idx) => {
+    b.index = idx;
+    b.tupletGroup = null;
+  });
+  return true;
+};
+
+/* ---------------- Beat-Level Dynamics & Expression Helpers ---------------- */
+
+export const DYNAMIC_OPTIONS: ReadonlyArray<{
+  value: alphaTab.model.DynamicValue;
+  label: string;
+  title: string;
+}> = [
+  { value: alphaTab.model.DynamicValue.PPP, label: 'ppp', title: 'Pianississimo (very very soft)' },
+  { value: alphaTab.model.DynamicValue.PP, label: 'pp', title: 'Pianissimo (very soft)' },
+  { value: alphaTab.model.DynamicValue.P, label: 'p', title: 'Piano (soft)' },
+  { value: alphaTab.model.DynamicValue.MP, label: 'mp', title: 'Mezzo-piano (moderately soft)' },
+  { value: alphaTab.model.DynamicValue.MF, label: 'mf', title: 'Mezzo-forte (moderately loud)' },
+  { value: alphaTab.model.DynamicValue.F, label: 'f', title: 'Forte (loud)' },
+  { value: alphaTab.model.DynamicValue.FF, label: 'ff', title: 'Fortissimo (very loud)' },
+  { value: alphaTab.model.DynamicValue.FFF, label: 'fff', title: 'Fortississimo (very very loud)' }
+];
+
+export interface WhammyPresetOption {
+  id: string;
+  label: string;
+  whammyType: alphaTab.model.WhammyType;
+  points: ReadonlyArray<{ offset: number; value: number }>;
+}
+
+/** Whammy point offset is 0..60 across the beat; value is in quarter-tones (-8 = dive 2 steps, +4 = scoop 1 step). */
+export const WHAMMY_PRESETS: readonly WhammyPresetOption[] = [
+  {
+    id: 'dive-full',
+    label: 'Dive -1',
+    whammyType: alphaTab.model.WhammyType.Dive,
+    points: [
+      { offset: 0, value: 0 },
+      { offset: 60, value: -4 }
+    ]
+  },
+  {
+    id: 'dive-two',
+    label: 'Dive -2',
+    whammyType: alphaTab.model.WhammyType.Dive,
+    points: [
+      { offset: 0, value: 0 },
+      { offset: 60, value: -8 }
+    ]
+  },
+  {
+    id: 'dip-half',
+    label: 'Dip -½',
+    whammyType: alphaTab.model.WhammyType.Dip,
+    points: [
+      { offset: 0, value: 0 },
+      { offset: 30, value: -2 },
+      { offset: 60, value: 0 }
+    ]
+  },
+  {
+    id: 'dip-full',
+    label: 'Dip -1',
+    whammyType: alphaTab.model.WhammyType.Dip,
+    points: [
+      { offset: 0, value: 0 },
+      { offset: 30, value: -4 },
+      { offset: 60, value: 0 }
+    ]
+  },
+  {
+    id: 'predive-full',
+    label: 'Pre-dive',
+    whammyType: alphaTab.model.WhammyType.Predive,
+    points: [
+      { offset: 0, value: -4 },
+      { offset: 60, value: 0 }
+    ]
+  },
+  {
+    id: 'scoop-full',
+    label: 'Scoop +1',
+    whammyType: alphaTab.model.WhammyType.Dive,
+    points: [
+      { offset: 0, value: 0 },
+      { offset: 60, value: 4 }
+    ]
+  }
+];
+
+export const applyDynamicsToBeat = (
+  beat: alphaTab.model.Beat,
+  dynamics: alphaTab.model.DynamicValue
+): void => {
+  beat.dynamics = dynamics;
+  beat.showDynamics = true;
+  for (const note of beat.notes) {
+    note.dynamics = dynamics;
+  }
+};
+
+export const applyWhammyPointsToBeat = (
+  beat: alphaTab.model.Beat,
+  points: ReadonlyArray<{ offset: number; value: number }>,
+  whammyType: alphaTab.model.WhammyType = alphaTab.model.WhammyType.Custom
+): void => {
+  const hasNonZero = points.some(p => p.value !== 0);
+  if (!hasNonZero || points.length < 2) {
+    beat.whammyBarType = alphaTab.model.WhammyType.None;
+    beat.whammyBarPoints = null;
+    beat.maxWhammyPoint = null;
+    beat.minWhammyPoint = null;
+    return;
+  }
+
+  const sorted = [...points]
+    .map(p => ({
+      offset: Math.max(0, Math.min(60, Math.round(p.offset))),
+      value: Math.max(-12, Math.min(8, Math.round(p.value)))
+    }))
+    .sort((a, b) => a.offset - b.offset);
+
+  beat.whammyBarType = whammyType;
+  beat.whammyBarPoints = [];
+  let maxPt: alphaTab.model.BendPoint | null = null;
+  let minPt: alphaTab.model.BendPoint | null = null;
+  for (const pt of sorted) {
+    const bp = new alphaTab.model.BendPoint(pt.offset, pt.value);
+    beat.addWhammyBarPoint(bp);
+    if (!maxPt || bp.value > maxPt.value) maxPt = bp;
+    if (!minPt || bp.value < minPt.value) minPt = bp;
+  }
+  beat.maxWhammyPoint = maxPt;
+  beat.minWhammyPoint = minPt;
+};
+
+export const applyTremoloToBeat = (
+  beat: alphaTab.model.Beat,
+  marks: number,
+  style: alphaTab.model.TremoloPickingStyle = alphaTab.model.TremoloPickingStyle.Default
+): void => {
+  if (marks <= 0) {
+    beat.tremoloPicking = undefined;
+    return;
+  }
+  const effect = new alphaTab.model.TremoloPickingEffect();
+  effect.marks = Math.max(1, Math.min(3, Math.round(marks)));
+  effect.style = style;
+  beat.tremoloPicking = effect;
 };
