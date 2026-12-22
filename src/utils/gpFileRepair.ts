@@ -29,6 +29,9 @@ interface EpochTable {
   hasDuplicates: boolean;
 }
 
+const UTF8_DECODER = new TextDecoder('utf-8');
+const UTF8_ENCODER = new TextEncoder();
+
 let crcTable: Uint32Array | null = null;
 
 const getCrcTable = (): Uint32Array => {
@@ -83,7 +86,6 @@ const readZipEntries = (bytes: Uint8Array): ZipCentralEntry[] | null => {
   const centralDirOffset = view.getUint32(eocdOffset + 16, true);
   if (centralDirOffset >= bytes.length) return null;
 
-  const decoder = new TextDecoder('utf-8');
   const entries: ZipCentralEntry[] = [];
   let cursor = centralDirOffset;
 
@@ -105,7 +107,7 @@ const readZipEntries = (bytes: Uint8Array): ZipCentralEntry[] | null => {
     const localHeaderOffset = view.getUint32(cursor + 42, true);
 
     const nameBytes = bytes.subarray(cursor + 46, cursor + 46 + nameLen);
-    const name = decoder.decode(nameBytes);
+    const name = UTF8_DECODER.decode(nameBytes);
 
     if (
       localHeaderOffset + 30 > bytes.length ||
@@ -226,6 +228,18 @@ const findContainerSection = (xml: string, containerTag: string, childTag: strin
   return { start, end, content: xml.slice(start, end) };
 };
 
+const hasDuplicateIdsInSection = (sectionXml: string, itemTag: string): boolean => {
+  const re = new RegExp(`<${itemTag}\\b[^>]*\\bid="(\\d+)"`, 'g');
+  const seen = new Set<string>();
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(sectionXml)) !== null) {
+    const id = match[1];
+    if (seen.has(id)) return true;
+    seen.add(id);
+  }
+  return false;
+};
+
 const buildEpochTable = (sectionXml: string, itemTag: string): EpochTable => {
   const re = new RegExp(`<${itemTag}\\b[^>]*\\bid="(\\d+)"`, 'g');
   const epochMap = new Map<string, string>();
@@ -285,19 +299,19 @@ export const repairGpifDuplicateIds = (xml: string): string | null => {
     return null;
   }
 
+  if (
+    !hasDuplicateIdsInSection(barsSec.content, 'Bar') &&
+    !hasDuplicateIdsInSection(voicesSec.content, 'Voice') &&
+    !hasDuplicateIdsInSection(beatsSec.content, 'Beat') &&
+    !hasDuplicateIdsInSection(notesSec.content, 'Note')
+  ) {
+    return null;
+  }
+
   const barTable = buildEpochTable(barsSec.content, 'Bar');
   const voiceTable = buildEpochTable(voicesSec.content, 'Voice');
   const beatTable = buildEpochTable(beatsSec.content, 'Beat');
   const noteTable = buildEpochTable(notesSec.content, 'Note');
-
-  if (
-    !barTable.hasDuplicates &&
-    !voiceTable.hasDuplicates &&
-    !beatTable.hasDuplicates &&
-    !noteTable.hasDuplicates
-  ) {
-    return null;
-  }
 
   const mbBarMatches = [...masterBarsSec.content.matchAll(/<Bars>([^<]*)<\/Bars>/g)];
   const matrix = mbBarMatches.map(m => m[1].trim().split(/\s+/).filter(Boolean));
@@ -437,11 +451,11 @@ export const repairGpBufferIfNeeded = async (buffer: ArrayBuffer): Promise<Array
       return buffer;
     }
 
-    const xml = new TextDecoder('utf-8').decode(xmlBytes);
+    const xml = UTF8_DECODER.decode(xmlBytes);
     const fixedXml = repairGpifDuplicateIds(xml);
     if (fixedXml === null) return buffer;
 
-    const encoded = new TextEncoder().encode(fixedXml);
+    const encoded = UTF8_ENCODER.encode(fixedXml);
     const updatedEntries = entries.map((entry, idx) => (
       idx === gpifIndex
         ? {

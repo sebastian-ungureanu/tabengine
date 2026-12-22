@@ -2,7 +2,7 @@ import React, { forwardRef, memo, useCallback, useEffect, useImperativeHandle, u
 import * as alphaTab from '@coderline/alphatab';
 import InstrumentIcon from './InstrumentIcon';
 import { getInstrumentCategory, INSTRUMENT_COLORS } from '../utils/instruments';
-import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick, getTracksInOrder } from '../utils/scoreUtils';
+import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick, getTracksInOrder, type ScoreBarTiming } from '../utils/scoreUtils';
 
 interface BarState {
     hasNotes: boolean;
@@ -26,13 +26,13 @@ interface BarPosition {
     widthPct: number;
 }
 
-interface TimelineData {
+interface BaseTimelineData {
     totalBars: number;
     totalTicks: number;
     barStartTicks: number[];
     barSnapTicks: number[];
     barPositions: BarPosition[];
-    timelineTracks: TimelineTrackData[];
+    trackDataByIndex: Map<number, TimelineTrackData>;
 }
 
 export interface TrackSettings {
@@ -48,6 +48,9 @@ export interface TimelineViewRef {
 
 interface TimelineViewProps {
     score: alphaTab.model.Score | null;
+    activeSongId?: string | null;
+    barTiming?: ScoreBarTiming;
+    themeMode?: 'dark' | 'light';
     scoreEditRevision: number;
     trackNameRevision: number;
     orderedTrackIndices: number[];
@@ -94,14 +97,15 @@ const getInitialTimelineHeight = (score: alphaTab.model.Score | null) => {
     return score ? DEFAULT_TIMELINE_HEIGHT : EMPTY_TIMELINE_HEIGHT;
 };
 
-const RenameIcon = () => (
+const RenameIcon = memo(() => (
     <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="m4 20 4.7-1.1L19.6 8a2.1 2.1 0 0 0 0-3l-.6-.6a2.1 2.1 0 0 0-3 0L5.1 15.3 4 20Z" />
         <path d="m14.5 5.5 4 4" />
     </svg>
-);
+));
+RenameIcon.displayName = 'RenameIcon';
 
-const TrashIcon = () => (
+const TrashIcon = memo(() => (
     <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M3 6h18" />
         <path d="M8 6V4h8v2" />
@@ -109,7 +113,8 @@ const TrashIcon = () => (
         <path d="M10 11v6" />
         <path d="M14 11v6" />
     </svg>
-);
+));
+TrashIcon.displayName = 'TrashIcon';
 
 const lightenHexColor = (hex: string, amount = 0.22): string => {
     const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
@@ -120,18 +125,188 @@ const lightenHexColor = (hex: string, amount = 0.22): string => {
     return `rgb(${r}, ${g}, ${b})`;
 };
 
+const drawCanvasGridLines = (
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    minorPcts: number[],
+    majorPcts: number[],
+    isLightTheme: boolean
+) => {
+    if (minorPcts.length === 0 && majorPcts.length === 0) return;
+
+    ctx.save();
+    ctx.lineWidth = 1;
+
+    if (minorPcts.length > 0) {
+        ctx.strokeStyle = isLightTheme ? 'rgba(71, 85, 105, 0.1)' : 'rgba(255, 255, 255, 0.045)';
+        ctx.beginPath();
+        for (let i = 0; i < minorPcts.length; i++) {
+            const x = Math.round((minorPcts[i] / 100) * width) + 0.5;
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, height);
+        }
+        ctx.stroke();
+    }
+
+    if (majorPcts.length > 0) {
+        ctx.strokeStyle = isLightTheme ? 'rgba(71, 85, 105, 0.2)' : 'rgba(255, 255, 255, 0.11)';
+        ctx.beginPath();
+        for (let i = 0; i < majorPcts.length; i++) {
+            const x = Math.round((majorPcts[i] / 100) * width) + 0.5;
+            ctx.moveTo(x, 0);
+            ctx.lineTo(x, height);
+        }
+        ctx.stroke();
+    }
+
+    ctx.restore();
+};
+
 interface TimelineNotesCanvasProps {
     noteEvents: MidiNoteEvent[];
     totalTicks: number;
     color: string;
+    minorGridPcts: number[];
+    majorGridPcts: number[];
+    isLightTheme: boolean;
 }
 
-const TimelineNotesCanvas = memo(({ noteEvents, totalTicks, color }: TimelineNotesCanvasProps) => {
+const TimelineNotesCanvas = memo(({
+    noteEvents,
+    totalTicks,
+    color,
+    minorGridPcts,
+    majorGridPcts,
+    isLightTheme
+}: TimelineNotesCanvasProps) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
+
+        let rafId: number | null = null;
+
+        const draw = () => {
+            rafId = null;
+            const width = canvas.clientWidth;
+            const height = canvas.clientHeight;
+            if (width <= 0 || height <= 0) return;
+
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const pixelWidth = Math.round(width * dpr);
+            const pixelHeight = Math.round(height * dpr);
+
+            if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+                canvas.width = pixelWidth;
+                canvas.height = pixelHeight;
+            }
+
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, width, height);
+
+            drawCanvasGridLines(ctx, width, height, minorGridPcts, majorGridPcts, isLightTheme);
+
+            if (noteEvents.length === 0 || totalTicks <= 0) return;
+
+            const fillColor = lightenHexColor(color, 0.22);
+            const invTotalTicks = 1 / totalTicks;
+            const minNoteWidth = Math.max(2, width * 0.0018);
+
+            ctx.fillStyle = fillColor;
+            ctx.globalAlpha = 0.9;
+
+            for (let i = 0; i < noteEvents.length; i++) {
+                const note = noteEvents[i];
+                const x = note.start * invTotalTicks * width;
+                const w = Math.max(minNoteWidth, note.duration * invTotalTicks * width);
+                const y = (note.lane / 100) * height - 1;
+                ctx.fillRect(x, y, w, 2);
+            }
+            ctx.globalAlpha = 1;
+        };
+
+        const scheduleDraw = () => {
+            if (rafId !== null) return;
+            rafId = window.requestAnimationFrame(draw);
+        };
+
+        draw();
+
+        const observer = new ResizeObserver(scheduleDraw);
+        observer.observe(canvas);
+        return () => {
+            observer.disconnect();
+            if (rafId !== null) {
+                window.cancelAnimationFrame(rafId);
+            }
+        };
+    }, [noteEvents, totalTicks, color, minorGridPcts, majorGridPcts, isLightTheme]);
+
+    return <canvas ref={canvasRef} className="timeline-notes-canvas" aria-hidden="true" />;
+});
+
+TimelineNotesCanvas.displayName = 'TimelineNotesCanvas';
+
+interface TimelineBarsCanvasProps {
+    barStates: BarState[];
+    barPositions: BarPosition[];
+    barStartTicks: number[];
+    totalTicks: number;
+    instrumentColor: string;
+    minorGridPcts: number[];
+    majorGridPcts: number[];
+    isLightTheme: boolean;
+}
+
+const drawBarRect = (
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number
+) => {
+    if (w >= 5 && typeof ctx.roundRect === 'function') {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, 3);
+        ctx.fill();
+    } else {
+        ctx.fillRect(x, y, w, h);
+    }
+};
+
+const TimelineBarsCanvas = memo(({
+    barStates,
+    barPositions,
+    barStartTicks,
+    totalTicks,
+    instrumentColor,
+    minorGridPcts,
+    majorGridPcts,
+    isLightTheme
+}: TimelineBarsCanvasProps) => {
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const hoveredBarRef = useRef<number>(-1);
+    const drawFnRef = useRef<(() => void) | null>(null);
+    const rafRef = useRef<number | null>(null);
+
+    const scheduleRedraw = useCallback(() => {
+        if (rafRef.current !== null) return;
+        rafRef.current = window.requestAnimationFrame(() => {
+            rafRef.current = null;
+            drawFnRef.current?.();
+        });
+    }, []);
+
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+
+        const hoverColor = lightenHexColor(instrumentColor, 0.16);
 
         const draw = () => {
             const width = canvas.clientWidth;
@@ -153,67 +328,121 @@ const TimelineNotesCanvas = memo(({ noteEvents, totalTicks, color }: TimelineNot
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             ctx.clearRect(0, 0, width, height);
 
-            if (noteEvents.length === 0 || totalTicks <= 0) return;
+            drawCanvasGridLines(ctx, width, height, minorGridPcts, majorGridPcts, isLightTheme);
 
-            const fillColor = lightenHexColor(color, 0.22);
-            const invTotalTicks = 1 / totalTicks;
-            const minNoteWidth = Math.max(2, width * 0.0018);
+            if (barPositions.length === 0) return;
 
-            ctx.fillStyle = fillColor;
-            ctx.globalAlpha = 0.9;
+            const blockY = 4;
+            const blockH = Math.max(2, height - 8);
+            const hoveredIdx = hoveredBarRef.current;
 
-            for (let i = 0; i < noteEvents.length; i++) {
-                const note = noteEvents[i];
-                const x = note.start * invTotalTicks * width;
-                const w = Math.max(minNoteWidth, note.duration * invTotalTicks * width);
-                const y = (note.lane / 100) * height - 1;
-                ctx.fillRect(x, y, w, 2);
+            // Batch 1: empty bars
+            ctx.fillStyle = instrumentColor;
+            ctx.globalAlpha = 0.09;
+            for (let i = 0; i < barStates.length; i++) {
+                if (barStates[i].hasNotes || i === hoveredIdx) continue;
+                const pos = barPositions[i];
+                if (!pos) continue;
+                const x = (pos.leftPct / 100) * width;
+                const rawW = (pos.widthPct / 100) * width;
+                const w = rawW > 2.5 ? rawW - 1 : Math.max(0.75, rawW);
+                drawBarRect(ctx, x, blockY, w, blockH);
             }
+
+            // Batch 2: filled bars
+            ctx.fillStyle = instrumentColor;
+            ctx.globalAlpha = 0.92;
+            for (let i = 0; i < barStates.length; i++) {
+                if (!barStates[i].hasNotes || i === hoveredIdx) continue;
+                const pos = barPositions[i];
+                if (!pos) continue;
+                const x = (pos.leftPct / 100) * width;
+                const rawW = (pos.widthPct / 100) * width;
+                const w = rawW > 2.5 ? rawW - 1 : Math.max(0.75, rawW);
+                drawBarRect(ctx, x, blockY, w, blockH);
+            }
+
+            // Hovered bar highlight
+            if (hoveredIdx >= 0 && hoveredIdx < barStates.length) {
+                const pos = barPositions[hoveredIdx];
+                if (pos) {
+                    const hasNotes = barStates[hoveredIdx].hasNotes;
+                    const x = (pos.leftPct / 100) * width;
+                    const rawW = (pos.widthPct / 100) * width;
+                    const w = rawW > 2.5 ? rawW - 1 : Math.max(1, rawW);
+
+                    ctx.save();
+                    if (hasNotes) {
+                        ctx.fillStyle = hoverColor;
+                        ctx.globalAlpha = 1;
+                        ctx.shadowColor = instrumentColor;
+                        ctx.shadowBlur = 8;
+                    } else {
+                        ctx.fillStyle = instrumentColor;
+                        ctx.globalAlpha = 0.42;
+                    }
+                    drawBarRect(ctx, x, blockY, w, blockH);
+
+                    if (hasNotes && w >= 3) {
+                        ctx.shadowBlur = 0;
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(x + 0.5, blockY + 0.5, Math.max(1, w - 1), Math.max(1, blockH - 1));
+                    }
+                    ctx.restore();
+                }
+            }
+
+            ctx.globalAlpha = 1;
         };
 
+        drawFnRef.current = draw;
         draw();
 
-        const observer = new ResizeObserver(draw);
+        const observer = new ResizeObserver(scheduleRedraw);
         observer.observe(canvas);
-        return () => observer.disconnect();
-    }, [noteEvents, totalTicks, color]);
+        return () => {
+            observer.disconnect();
+            drawFnRef.current = null;
+            if (rafRef.current !== null) {
+                window.cancelAnimationFrame(rafRef.current);
+                rafRef.current = null;
+            }
+        };
+    }, [barStates, barPositions, instrumentColor, minorGridPcts, majorGridPcts, isLightTheme, scheduleRedraw]);
 
-    return <canvas ref={canvasRef} className="timeline-notes-canvas" aria-hidden="true" />;
-});
+    const handleMouseMove = useCallback((event: React.MouseEvent<HTMLCanvasElement>) => {
+        const canvas = canvasRef.current;
+        if (!canvas || totalTicks <= 0 || barStartTicks.length === 0) return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const pct = Math.max(0, Math.min(0.999999, (event.clientX - rect.left) / rect.width));
+        const nextBar = findBarIndexAtTick(barStartTicks, Math.floor(pct * totalTicks));
+        if (nextBar !== hoveredBarRef.current) {
+            hoveredBarRef.current = nextBar;
+            scheduleRedraw();
+        }
+    }, [barStartTicks, totalTicks, scheduleRedraw]);
 
-TimelineNotesCanvas.displayName = 'TimelineNotesCanvas';
-
-interface TimelineBarBlocksProps {
-    barStates: BarState[];
-    barPositions: BarPosition[];
-    instrumentColor: string;
-}
-
-const TimelineBarBlocks = memo(({ barStates, barPositions, instrumentColor }: TimelineBarBlocksProps) => {
-    if (barPositions.length === 0) return null;
+    const handleMouseLeave = useCallback(() => {
+        if (hoveredBarRef.current !== -1) {
+            hoveredBarRef.current = -1;
+            scheduleRedraw();
+        }
+    }, [scheduleRedraw]);
 
     return (
-        <>
-            {barStates.map((bar, i) => {
-                const position = barPositions[i];
-                if (!position) return null;
-                return (
-                    <div
-                        key={bar.index}
-                        className={`timeline-block ${bar.hasNotes ? '' : 'empty'}`}
-                        style={{
-                            left: `${position.leftPct}%`,
-                            width: `${position.widthPct}%`,
-                            '--timeline-track-color': instrumentColor
-                        } as React.CSSProperties}
-                    />
-                );
-            })}
-        </>
+        <canvas
+            ref={canvasRef}
+            className="timeline-bars-canvas"
+            onMouseMove={handleMouseMove}
+            onMouseLeave={handleMouseLeave}
+            aria-hidden="true"
+        />
     );
 });
 
-TimelineBarBlocks.displayName = 'TimelineBarBlocks';
+TimelineBarsCanvas.displayName = 'TimelineBarsCanvas';
 
 interface TimelineBarGridProps {
     minorPath: string;
@@ -221,7 +450,7 @@ interface TimelineBarGridProps {
     variant?: 'ruler' | 'track';
 }
 
-const TimelineBarGrid = memo(({ minorPath, majorPath, variant = 'track' }: TimelineBarGridProps) => {
+const TimelineBarGrid = memo(({ minorPath, majorPath, variant = 'ruler' }: TimelineBarGridProps) => {
     if (!minorPath && !majorPath) return null;
 
     return (
@@ -252,7 +481,8 @@ const TimelineBarGrid = memo(({ minorPath, majorPath, variant = 'track' }: Timel
 TimelineBarGrid.displayName = 'TimelineBarGrid';
 
 const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
-    score, scoreEditRevision, trackNameRevision, orderedTrackIndices, activeTracks, onToggleTrack,
+    score, activeSongId, barTiming: externalBarTiming, themeMode = 'dark',
+    scoreEditRevision, trackNameRevision, orderedTrackIndices, activeTracks, onToggleTrack,
     draggedTrackIndex, trackDropIndex, onTrackDragStart, onTrackDragOver, onTrackDrop, onTrackDragEnd,
     initialTick = 0, onSeek, timelineMode, onTimelineModeChange,
     snapToBarStart, onSnapToBarStartChange, selectionMode, onSelectionModeChange,
@@ -261,6 +491,8 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
 }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const tracksRef = useRef<HTMLDivElement>(null);
+    const playheadLayerRef = useRef<HTMLDivElement>(null);
+    const playheadLayerWidthRef = useRef(0);
     const visualRef = useRef<HTMLDivElement>(null);
     const rulerGridRef = useRef<HTMLDivElement>(null);
     const playheadRef = useRef<HTMLDivElement>(null);
@@ -268,6 +500,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
     const timeSigRef = useRef<HTMLSpanElement>(null);
     const renameInputRef = useRef<HTMLInputElement>(null);
     const currentTickRef = useRef(initialTick);
+    const playheadRafRef = useRef<number | null>(null);
     const lastDisplayedBarIndexRef = useRef(-1);
 
     const [height, setHeight] = useState(() => getInitialTimelineHeight(score));
@@ -275,25 +508,75 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
     const [editingTrackIndex, setEditingTrackIndex] = useState<number | null>(null);
     const [draftTrackName, setDraftTrackName] = useState('');
     const activeResizeModeRef = useRef<'none' | 'height' | 'column'>('none');
+    const draftHeightRef = useRef(height);
+    const draftColumnWidthRef = useRef(trackInfoWidth);
+    const resizeRafRef = useRef<number | null>(null);
     const didCancelRename = useRef(false);
+    const prevSongIdRef = useRef<string | null | undefined>(activeSongId);
+
+    useLayoutEffect(() => {
+        draftHeightRef.current = height;
+    }, [height]);
+
+    useLayoutEffect(() => {
+        draftColumnWidthRef.current = trackInfoWidth;
+    }, [trackInfoWidth]);
+
+    useLayoutEffect(() => {
+        if (prevSongIdRef.current !== activeSongId) {
+            prevSongIdRef.current = activeSongId;
+            if (activeResizeModeRef.current === 'none') {
+                const nextHeight = getInitialTimelineHeight(score);
+                draftHeightRef.current = nextHeight;
+                setHeight(nextHeight);
+            }
+        }
+    }, [activeSongId, score]);
 
     const stopResize = useCallback(() => {
         if (activeResizeModeRef.current === 'none') return;
+        const finishedMode = activeResizeModeRef.current;
         activeResizeModeRef.current = 'none';
         document.body.style.cursor = '';
+        if (resizeRafRef.current !== null) {
+            window.cancelAnimationFrame(resizeRafRef.current);
+            resizeRafRef.current = null;
+        }
+        if (finishedMode === 'height') {
+            setHeight(draftHeightRef.current);
+        } else if (finishedMode === 'column') {
+            setTrackInfoWidth(draftColumnWidthRef.current);
+        }
     }, []);
 
     const handleResizeMouseMove = useCallback((e: MouseEvent) => {
         if (activeResizeModeRef.current === 'height') {
             const newHeight = window.innerHeight - e.clientY;
             if (newHeight > 100 && newHeight < window.innerHeight * 0.7) {
-                setHeight(newHeight);
+                draftHeightRef.current = newHeight;
+                if (resizeRafRef.current === null) {
+                    resizeRafRef.current = window.requestAnimationFrame(() => {
+                        resizeRafRef.current = null;
+                        if (containerRef.current) {
+                            containerRef.current.style.height = `${draftHeightRef.current}px`;
+                        }
+                    });
+                }
             }
         } else if (activeResizeModeRef.current === 'column' && containerRef.current) {
             const rect = containerRef.current.getBoundingClientRect();
             const requestedWidth = e.clientX - rect.left;
             const maxWidth = Math.max(MIN_TIMELINE_LABEL_WIDTH, rect.width - 360);
-            setTrackInfoWidth(Math.min(maxWidth, Math.max(MIN_TIMELINE_LABEL_WIDTH, requestedWidth)));
+            const clampedWidth = Math.min(maxWidth, Math.max(MIN_TIMELINE_LABEL_WIDTH, requestedWidth));
+            draftColumnWidthRef.current = clampedWidth;
+            if (resizeRafRef.current === null) {
+                resizeRafRef.current = window.requestAnimationFrame(() => {
+                    resizeRafRef.current = null;
+                    if (containerRef.current) {
+                        containerRef.current.style.setProperty('--timeline-label-width', `${draftColumnWidthRef.current}px`);
+                    }
+                });
+            }
         }
     }, []);
 
@@ -315,6 +598,10 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
         return () => {
             stopResize();
             window.removeEventListener('mousemove', handleResizeMouseMove);
+            if (playheadRafRef.current !== null) {
+                window.cancelAnimationFrame(playheadRafRef.current);
+                playheadRafRef.current = null;
+            }
         };
     }, [handleResizeMouseMove, stopResize]);
 
@@ -334,7 +621,9 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
         return getTracksInOrder(score, orderedTrackIndices);
     }, [score, orderedTrackIndices]);
 
-    const timelineData = useMemo(() => {
+    const activeTrackSet = useMemo(() => new Set(activeTracks), [activeTracks]);
+
+    const baseTimelineData = useMemo((): BaseTimelineData => {
         void scoreEditRevision;
         if (!score) {
             return {
@@ -343,15 +632,20 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                 barStartTicks: [],
                 barSnapTicks: [],
                 barPositions: [],
-                timelineTracks: [] as TimelineTrackData[]
-            } satisfies TimelineData;
+                trackDataByIndex: new Map()
+            };
         }
 
         const totalBars = score.masterBars.length;
-        const { barStartTicks, totalTicks } = computeBarTiming(score);
+        const timing = externalBarTiming && externalBarTiming.barStartTicks.length === totalBars
+            ? externalBarTiming
+            : computeBarTiming(score);
+        const { barStartTicks, totalTicks } = timing;
         const firstNoteTicks = Array.from({ length: totalBars }, () => Number.POSITIVE_INFINITY);
+        const trackDataByIndex = new Map<number, TimelineTrackData>();
 
-        const timelineTracks = orderedTracks.map(track => {
+        for (let t = 0; t < score.tracks.length; t++) {
+            const track = score.tracks[t];
             const barStates: BarState[] = new Array(totalBars);
             const rawNoteEvents: Array<{ start: number; duration: number; pitch: number }> = [];
             let minPitch = Number.POSITIVE_INFINITY;
@@ -397,14 +691,18 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                 : 1;
             const safeMinPitch = Number.isFinite(minPitch) ? minPitch : 0;
 
-            const noteEvents: MidiNoteEvent[] = rawNoteEvents.map(note => ({
-                start: note.start,
-                duration: note.duration,
-                lane: 82 - ((note.pitch - safeMinPitch) / pitchRange) * 64
-            }));
+            const noteEvents: MidiNoteEvent[] = new Array(rawNoteEvents.length);
+            for (let n = 0; n < rawNoteEvents.length; n++) {
+                const note = rawNoteEvents[n];
+                noteEvents[n] = {
+                    start: note.start,
+                    duration: note.duration,
+                    lane: 82 - ((note.pitch - safeMinPitch) / pitchRange) * 64
+                };
+            }
 
-            return { track, barStates, noteEvents };
-        });
+            trackDataByIndex.set(track.index, { track, barStates, noteEvents });
+        }
 
         const barSnapTicks = firstNoteTicks.map((tick, index) => (
             Number.isFinite(tick) ? tick : barStartTicks[index] || 0
@@ -425,16 +723,36 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
             };
         });
 
-        return { totalBars, totalTicks, barStartTicks, barSnapTicks, barPositions, timelineTracks };
-    }, [score, orderedTracks, scoreEditRevision]);
+        return { totalBars, totalTicks, barStartTicks, barSnapTicks, barPositions, trackDataByIndex };
+    }, [score, externalBarTiming, scoreEditRevision]);
+
+    const timelineTracks = useMemo(() => {
+        const result: TimelineTrackData[] = [];
+        for (let i = 0; i < orderedTracks.length; i++) {
+            const data = baseTimelineData.trackDataByIndex.get(orderedTracks[i].index);
+            if (data) result.push(data);
+        }
+        return result;
+    }, [orderedTracks, baseTimelineData]);
+
+    const writePlayheadTransform = useCallback((tick: number, totalTicks: number) => {
+        const el = playheadRef.current;
+        if (!el) return;
+        const pct = totalTicks > 0 ? Math.max(0, Math.min(1, tick / totalTicks)) : 0;
+        const layerWidth = playheadLayerWidthRef.current || playheadLayerRef.current?.clientWidth || 0;
+        const xPx = pct * layerWidth;
+        el.style.transform = `translate3d(${xPx}px, 0, 0)`;
+    }, []);
 
     const applyTickToDom = useCallback((tick: number) => {
         currentTickRef.current = tick;
-        const { totalTicks, barStartTicks } = timelineData;
+        const { totalTicks, barStartTicks } = baseTimelineData;
 
-        if (playheadRef.current) {
-            const pct = totalTicks > 0 ? Math.max(0, Math.min(100, (tick / totalTicks) * 100)) : 0;
-            playheadRef.current.style.left = `${pct}%`;
+        if (playheadRafRef.current === null) {
+            playheadRafRef.current = window.requestAnimationFrame(() => {
+                playheadRafRef.current = null;
+                writePlayheadTransform(currentTickRef.current, totalTicks);
+            });
         }
 
         if (!score || score.masterBars.length === 0) return;
@@ -450,7 +768,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                 timeSigRef.current.textContent = `${masterBar.timeSignatureNumerator}/${masterBar.timeSignatureDenominator}`;
             }
         }
-    }, [score, timelineData]);
+    }, [score, baseTimelineData, writePlayheadTransform]);
 
     useImperativeHandle(ref, () => ({
         updateTick: applyTickToDom
@@ -458,29 +776,36 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
 
     useLayoutEffect(() => {
         lastDisplayedBarIndexRef.current = -1;
+        writePlayheadTransform(currentTickRef.current, baseTimelineData.totalTicks);
         applyTickToDom(currentTickRef.current);
-    }, [applyTickToDom]);
+    }, [applyTickToDom, baseTimelineData.totalTicks, writePlayheadTransform]);
 
     useLayoutEffect(() => {
         const container = containerRef.current;
         const tracksEl = tracksRef.current;
+        const playheadLayerEl = playheadLayerRef.current;
         if (!container) return;
 
-        const syncScrollbarWidth = () => {
-            const nextWidth = tracksEl ? Math.max(0, tracksEl.offsetWidth - tracksEl.clientWidth) : 0;
-            container.style.setProperty('--timeline-scrollbar-width', `${nextWidth}px`);
+        const syncLayoutMetrics = () => {
+            const nextScrollbarWidth = tracksEl ? Math.max(0, tracksEl.offsetWidth - tracksEl.clientWidth) : 0;
+            container.style.setProperty('--timeline-scrollbar-width', `${nextScrollbarWidth}px`);
+            if (playheadLayerEl) {
+                playheadLayerWidthRef.current = playheadLayerEl.clientWidth;
+                writePlayheadTransform(currentTickRef.current, baseTimelineData.totalTicks);
+            }
         };
 
-        syncScrollbarWidth();
-        if (!tracksEl) return;
+        syncLayoutMetrics();
+        if (!tracksEl && !playheadLayerEl) return;
 
-        const observer = new ResizeObserver(syncScrollbarWidth);
-        observer.observe(tracksEl);
+        const observer = new ResizeObserver(syncLayoutMetrics);
+        if (tracksEl) observer.observe(tracksEl);
+        if (playheadLayerEl) observer.observe(playheadLayerEl);
         return () => observer.disconnect();
-    }, [score, timelineData.timelineTracks.length, height]);
+    }, [score, timelineTracks.length, height, trackInfoWidth, baseTimelineData.totalTicks, writePlayheadTransform]);
 
     const rulerMarks = useMemo(() => {
-        const { totalBars } = timelineData;
+        const { totalBars } = baseTimelineData;
         if (totalBars <= 0) return [];
         const rulerStep = totalBars > 48 ? 8 : totalBars > 24 ? 4 : 2;
         const marks: number[] = [];
@@ -491,36 +816,45 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
             marks.push(totalBars);
         }
         return marks;
-    }, [timelineData]);
+    }, [baseTimelineData]);
 
-    const gridPaths = useMemo(() => {
-        const { totalBars, barPositions } = timelineData;
+    const gridData = useMemo(() => {
+        const { totalBars, barPositions } = baseTimelineData;
         if (totalBars <= 1 || barPositions.length === 0) {
-            return { trackMinorPath: '', rulerMinorPath: '', majorPath: '' };
+            return {
+                rulerMinorPath: '',
+                majorPath: '',
+                minorPcts: [] as number[],
+                majorPcts: [] as number[]
+            };
         }
 
         const majorBarIndices = new Set(rulerMarks.map(mark => mark - 1));
         const minorStep = totalBars > 256 ? 4 : totalBars > 128 ? 2 : 1;
-        const trackMinorSegments: string[] = [];
         const rulerMinorSegments: string[] = [];
         const majorSegments: string[] = [];
+        const minorPcts: number[] = [];
+        const majorPcts: number[] = [];
 
         for (let i = 1; i < totalBars; i++) {
-            const x = Number((barPositions[i].leftPct * 100).toFixed(2));
+            const pct = barPositions[i].leftPct;
+            const x = Number((pct * 100).toFixed(2));
             if (majorBarIndices.has(i)) {
+                majorPcts.push(pct);
                 majorSegments.push(`M${x} 0V100`);
             } else if (i % minorStep === 0) {
-                trackMinorSegments.push(`M${x} 0V100`);
+                minorPcts.push(pct);
                 rulerMinorSegments.push(`M${x} 70V100`);
             }
         }
 
         return {
-            trackMinorPath: trackMinorSegments.join(''),
             rulerMinorPath: rulerMinorSegments.join(''),
-            majorPath: majorSegments.join('')
+            majorPath: majorSegments.join(''),
+            minorPcts,
+            majorPcts
         };
-    }, [timelineData, rulerMarks]);
+    }, [baseTimelineData, rulerMarks]);
 
     // Reference trackNameRevision so renamed track labels re-render cleanly
     void trackNameRevision;
@@ -549,7 +883,8 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
         </div>
     );
 
-    const { totalBars, totalTicks, barStartTicks, barSnapTicks, barPositions, timelineTracks } = timelineData;
+    const { totalBars, totalTicks, barStartTicks, barSnapTicks, barPositions } = baseTimelineData;
+    const isLightTheme = themeMode === 'light';
     const firstMasterBar = score.masterBars[0];
     const initialTimeSignature = firstMasterBar
         ? `${firstMasterBar.timeSignatureNumerator}/${firstMasterBar.timeSignatureDenominator}`
@@ -574,6 +909,14 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
             return;
         }
 
+        if (
+            loopBarRange &&
+            onLoopBarRangeChange &&
+            (clickedBarIndex < loopBarRange.startBar || clickedBarIndex > loopBarRange.endBar)
+        ) {
+            onLoopBarRangeChange(null, false);
+        }
+
         if (!snapToBarStart) {
             onSeek(clickedTick, trackIndex);
             return;
@@ -595,6 +938,8 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
 
         const anchorBar = resolveBarAtClientX(event.clientX);
         let didDrag = false;
+        let lastSentStart = -1;
+        let lastSentEnd = -1;
 
         const onMove = (moveEvent: MouseEvent) => {
             const currentBar = resolveBarAtClientX(moveEvent.clientX);
@@ -602,10 +947,13 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                 didDrag = true;
             }
             if (didDrag) {
-                onLoopBarRangeChange(
-                    { startBar: Math.min(anchorBar, currentBar), endBar: Math.max(anchorBar, currentBar) },
-                    true
-                );
+                const startBar = Math.min(anchorBar, currentBar);
+                const endBar = Math.max(anchorBar, currentBar);
+                if (startBar !== lastSentStart || endBar !== lastSentEnd) {
+                    lastSentStart = startBar;
+                    lastSentEnd = endBar;
+                    onLoopBarRangeChange({ startBar, endBar }, true);
+                }
             }
         };
 
@@ -623,6 +971,12 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                         true
                     );
                 } else {
+                    if (
+                        loopBarRange &&
+                        (endBar < loopBarRange.startBar || endBar > loopBarRange.endBar)
+                    ) {
+                        onLoopBarRangeChange(null, false);
+                    }
                     onSeek(barStartTicks[endBar] ?? 0);
                 }
             }
@@ -783,8 +1137,8 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                     title="Click to seek, or drag across bars to set A–B loop range"
                 >
                     <TimelineBarGrid
-                        minorPath={gridPaths.rulerMinorPath}
-                        majorPath={gridPaths.majorPath}
+                        minorPath={gridData.rulerMinorPath}
+                        majorPath={gridData.majorPath}
                         variant="ruler"
                     />
                     {loopOverlayBounds && (
@@ -814,7 +1168,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                 className="timeline-tracks"
                 style={{ '--timeline-track-count': timelineTracks.length } as React.CSSProperties}
             >
-                <div className="timeline-playhead-layer">
+                <div ref={playheadLayerRef} className="timeline-playhead-layer">
                     {loopOverlayBounds && (
                         <div
                             className={`timeline-tracks-loop ${isLoopEnabled ? 'active' : 'inactive'}`}
@@ -828,7 +1182,6 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                     <div
                         ref={playheadRef}
                         className="timeline-playhead"
-                        style={{ left: '0%' }}
                     />
                 </div>
                 {timelineTracks.map(({ track, barStates, noteEvents }, trackPosition) => {
@@ -849,7 +1202,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                             onDrop={(event) => onTrackDrop(event, track.index)}
                             onDragEnd={onTrackDragEnd}
                         >
-                            <div className={`timeline-track-info ${activeTracks.includes(track.index) ? 'active' : ''}`}>
+                            <div className={`timeline-track-info ${activeTrackSet.has(track.index) ? 'active' : ''}`}>
                                 <InstrumentIcon track={track} revision={trackNameRevision} className="timeline-track-icon" />
                                 {editingTrackIndex === track.index ? (
                                     <input
@@ -926,22 +1279,25 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                                 ref={trackPosition === 0 ? visualRef : null}
                                 onClick={(event) => handleTimelineClick(event, track.index)}
                             >
-                                <TimelineBarGrid
-                                    minorPath={gridPaths.trackMinorPath}
-                                    majorPath={gridPaths.majorPath}
-                                    variant="track"
-                                />
                                 {timelineMode === 'bars' ? (
-                                    <TimelineBarBlocks
+                                    <TimelineBarsCanvas
                                         barStates={barStates}
                                         barPositions={barPositions}
+                                        barStartTicks={barStartTicks}
+                                        totalTicks={totalTicks}
                                         instrumentColor={instrumentColor}
+                                        minorGridPcts={gridData.minorPcts}
+                                        majorGridPcts={gridData.majorPcts}
+                                        isLightTheme={isLightTheme}
                                     />
                                 ) : (
                                     <TimelineNotesCanvas
                                         noteEvents={noteEvents}
                                         totalTicks={totalTicks}
                                         color={instrumentColor}
+                                        minorGridPcts={gridData.minorPcts}
+                                        majorGridPcts={gridData.majorPcts}
+                                        isLightTheme={isLightTheme}
                                     />
                                 )}
                             </div>

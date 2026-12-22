@@ -11,9 +11,11 @@ export interface SerializedSelectionCursor {
   noteIndex: number | null;
 }
 
+export type SerializedScoreSnapshot = Map<string, unknown> | unknown;
+
 export interface ScoreHistoryEntry {
   label: string;
-  serializedScore: string;
+  serializedScore: SerializedScoreSnapshot;
   trackOrder: number[];
   activeTracks: number[];
   focusedTrackIndex: number | null;
@@ -95,25 +97,25 @@ export const resolveSelectionCursor = (
 export const serializeScoreCleanly = (
   score: alphaTab.model.Score,
   temporarilyStripStyles?: () => () => void
-): string => {
+): SerializedScoreSnapshot => {
   const restoreStyles = temporarilyStripStyles ? temporarilyStripStyles() : null;
   try {
-    return alphaTab.model.JsonConverter.scoreToJson(score);
+    return alphaTab.model.JsonConverter.scoreToJsObject(score);
   } finally {
     restoreStyles?.();
   }
 };
 
 export const deserializeScoreSnapshot = (
-  serializedScore: string,
+  serializedScore: SerializedScoreSnapshot,
   settings: alphaTab.Settings,
   previousBackingTrack?: alphaTab.model.BackingTrack
 ): alphaTab.model.Score => {
-  const restored = alphaTab.model.JsonConverter.jsonToScore(serializedScore, settings);
+  const restored = alphaTab.model.JsonConverter.jsObjectToScore(serializedScore, settings);
   if (previousBackingTrack && !restored.backingTrack) {
     restored.backingTrack = previousBackingTrack;
+    restored.finish(settings);
   }
-  restored.finish(settings);
   return restored;
 };
 

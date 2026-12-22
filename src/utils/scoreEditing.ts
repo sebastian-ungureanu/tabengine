@@ -365,6 +365,7 @@ export const BEND_PRESETS: readonly BendPresetOption[] = [
     points: [
       { offset: 0, value: 0 },
       { offset: 30, value: 4 },
+      { offset: 30, value: 4 },
       { offset: 60, value: 0 }
     ]
   },
@@ -374,6 +375,7 @@ export const BEND_PRESETS: readonly BendPresetOption[] = [
     bendType: alphaTab.model.BendType.BendRelease,
     points: [
       { offset: 0, value: 0 },
+      { offset: 30, value: 2 },
       { offset: 30, value: 2 },
       { offset: 60, value: 0 }
     ]
@@ -417,6 +419,12 @@ export const applyBendPointsToNote = (
       value: Math.max(0, Math.min(12, Math.round(p.value)))
     }))
     .sort((a, b) => a.offset - b.offset);
+
+  // alphaTab's TabBendGlyph._createRenderingPoints reads bendPoints[0], [1], and [3] for BendRelease.
+  // Ensure BendRelease always carries the canonical 4-point shape [origin, peak, peak, release].
+  if (bendType === alphaTab.model.BendType.BendRelease && sorted.length === 3) {
+    sorted.splice(1, 0, { offset: sorted[1].offset, value: sorted[1].value });
+  }
 
   note.bendType = bendType;
   note.bendStyle = alphaTab.model.BendStyle.Default;

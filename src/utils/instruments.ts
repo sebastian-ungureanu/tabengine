@@ -435,7 +435,21 @@ const TRACK_INSTRUMENT_BY_ID = new Map<string, TrackInstrumentPreset>(
   TRACK_INSTRUMENTS.map(preset => [preset.id, preset])
 );
 
+const TRACK_INSTRUMENT_BY_PROGRAM = new Map<number, TrackInstrumentPreset>();
+for (const preset of TRACK_INSTRUMENTS) {
+  if (!preset.isPercussion && !TRACK_INSTRUMENT_BY_PROGRAM.has(preset.program)) {
+    TRACK_INSTRUMENT_BY_PROGRAM.set(preset.program, preset);
+  }
+}
+
 const explicitTrackPresets = new WeakMap<alphaTab.model.Track, TrackInstrumentPreset>();
+const trackCategoryCache = new WeakMap<alphaTab.model.Track, { key: string; category: InstrumentCategory }>();
+const trackPresetCache = new WeakMap<alphaTab.model.Track, { key: string; preset: TrackInstrumentPreset | null }>();
+
+const getTrackCacheKey = (track: alphaTab.model.Track): string => {
+  const isStringed = track.staves[0]?.isStringed ? 1 : 0;
+  return `${track.isPercussion ? 1 : 0}|${track.playbackInfo.program}|${isStringed}|${track.name}`;
+};
 
 const MIDI_PERCUSSION_CHANNEL = 9;
 const DEFAULT_PERCUSSION_ARTICULATION = 38; // Acoustic Snare
@@ -479,17 +493,23 @@ export const getTrackInstrumentPreset = (
   const explicit = getExplicitTrackInstrumentPreset(track);
   if (explicit) return explicit;
 
+  const cacheKey = getTrackCacheKey(track);
+  const cached = trackPresetCache.get(track);
+  if (cached && cached.key === cacheKey) {
+    return cached.preset;
+  }
+
+  let preset: TrackInstrumentPreset | null;
   if (track.isPercussion) {
-    return TRACK_INSTRUMENT_BY_ID.get('drums') ?? null;
+    preset = TRACK_INSTRUMENT_BY_ID.get('drums') ?? null;
+  } else {
+    const program = track.playbackInfo.program;
+    const isStringed = Boolean(track.staves[0]?.isStringed);
+    preset = program === 0 && isStringed ? null : (TRACK_INSTRUMENT_BY_PROGRAM.get(program) ?? null);
   }
 
-  const program = track.playbackInfo.program;
-  const isStringed = Boolean(track.staves[0]?.isStringed);
-  if (program === 0 && isStringed) {
-    return null;
-  }
-
-  return TRACK_INSTRUMENTS.find(preset => !preset.isPercussion && preset.program === program) ?? null;
+  trackPresetCache.set(track, { key: cacheKey, preset });
+  return preset;
 };
 
 const isProgramInRange = (program: number, start: number, end: number) => program >= start && program <= end;
@@ -527,18 +547,34 @@ export const getInstrumentCategory = (track: alphaTab.model.Track | null | undef
   const explicit = getExplicitTrackInstrumentPreset(track);
   if (explicit) return explicit.category;
 
-  if (track.isPercussion) return 'Percussion';
+  const cacheKey = getTrackCacheKey(track);
+  const cached = trackCategoryCache.get(track);
+  if (cached && cached.key === cacheKey) {
+    return cached.category;
+  }
 
-  const program = track.playbackInfo.program;
-  const programCategory = getCategoryFromProgram(program);
-  if (programCategory) return programCategory;
+  let category: InstrumentCategory;
+  if (track.isPercussion) {
+    category = 'Percussion';
+  } else {
+    const program = track.playbackInfo.program;
+    const programCategory = getCategoryFromProgram(program);
+    if (programCategory) {
+      category = programCategory;
+    } else {
+      const nameCategory = getCategoryFromName(track.name.toLowerCase());
+      if (nameCategory) {
+        category = nameCategory;
+      } else if (program === 0) {
+        category = 'Piano';
+      } else {
+        category = 'Others';
+      }
+    }
+  }
 
-  const nameCategory = getCategoryFromName(track.name.toLowerCase());
-  if (nameCategory) return nameCategory;
-
-  if (program === 0) return 'Piano';
-
-  return 'Others';
+  trackCategoryCache.set(track, { key: cacheKey, category });
+  return category;
 };
 
 const createDefaultTuning = (stringCount: number): alphaTab.model.Tuning => {
@@ -733,4 +769,6 @@ export const applyInstrumentPresetToTrack = (
   });
 
   explicitTrackPresets.set(track, preset);
+  trackCategoryCache.delete(track);
+  trackPresetCache.delete(track);
 };

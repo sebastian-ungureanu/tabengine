@@ -28,6 +28,7 @@ export interface FretboardViewProps {
 }
 
 const TOTAL_FRETS = 24;
+const FRET_INDICES: readonly number[] = Array.from({ length: TOTAL_FRETS + 1 }, (_, i) => i);
 const DEFAULT_GUITAR_TUNING = [64, 59, 55, 50, 45, 40];
 const SINGLE_INLAY_FRETS = new Set([3, 5, 7, 9, 15, 17, 19, 21]);
 const DOUBLE_INLAY_FRETS = new Set([12, 24]);
@@ -92,6 +93,61 @@ const collectBarBeats = (bars: Iterable<alphaTab.model.Bar>): alphaTab.model.Bea
   return result;
 };
 
+const FretboardNumbersRow = memo(() => (
+  <div className="fretboard-numbers-row" aria-hidden="true">
+    <span className="fretboard-tuning-header">Str</span>
+    {FRET_INDICES.map(fret => (
+      <span
+        key={`num-${fret}`}
+        className={[
+          'fretboard-number',
+          fret === 0 ? 'open-col' : '',
+          SINGLE_INLAY_FRETS.has(fret) || DOUBLE_INLAY_FRETS.has(fret) ? 'inlay-fret' : ''
+        ].filter(Boolean).join(' ')}
+      >
+        {fret}
+      </span>
+    ))}
+  </div>
+));
+FretboardNumbersRow.displayName = 'FretboardNumbersRow';
+
+const FretboardInlaysLayer = memo(({ capo }: { capo: number }) => (
+  <div className="fretboard-inlays-layer" aria-hidden="true">
+    <span className="fretboard-tuning-spacer" />
+    {FRET_INDICES.map(fret => (
+      <span key={`inlay-${fret}`} className={`fretboard-inlay-col ${fret === 0 ? 'nut-col' : ''}`}>
+        {SINGLE_INLAY_FRETS.has(fret) && <i className="fretboard-inlay-dot" />}
+        {DOUBLE_INLAY_FRETS.has(fret) && (
+          <>
+            <i className="fretboard-inlay-dot double-top" />
+            <i className="fretboard-inlay-dot double-bottom" />
+          </>
+        )}
+        {capo > 0 && fret === capo && <i className="fretboard-capo-bar" />}
+      </span>
+    ))}
+  </div>
+));
+FretboardInlaysLayer.displayName = 'FretboardInlaysLayer';
+
+interface PrecomputedFretCell {
+  fret: number;
+  fretLabel: string;
+  pitchName: string;
+  ariaLabel: string;
+  lookupKey: string;
+}
+
+interface PrecomputedStringModel {
+  alphaTabString: number;
+  lineIndex: number;
+  openLabel: string;
+  titleLabel: string;
+  rowStyle: React.CSSProperties;
+  cells: PrecomputedFretCell[];
+}
+
 const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
   track,
   selectedBeat,
@@ -125,6 +181,36 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
   const stringCount = tuning.length;
   const category = getInstrumentCategory(track);
   const accentColor = INSTRUMENT_COLORS[category] || '#8b5cf6';
+
+  const stringModels = useMemo((): PrecomputedStringModel[] => {
+    const count = tuning.length;
+    return tuning.map((openMidi, lineIndex) => {
+      const alphaTabString = count - lineIndex;
+      const thicknessPx = 1.15 + (lineIndex / Math.max(1, count - 1)) * 1.65;
+      const openLabel = formatMidiNoteName(openMidi + capo + globalTransposeSemitones, true);
+      const cells: PrecomputedFretCell[] = FRET_INDICES.map(fret => {
+        const soundingMidi = openMidi + capo + fret + globalTransposeSemitones;
+        const pitchName = formatMidiNoteName(soundingMidi, false);
+        const fullPitchName = formatMidiNoteName(soundingMidi, true);
+        return {
+          fret,
+          fretLabel: String(fret),
+          pitchName,
+          ariaLabel: `String ${lineIndex + 1} fret ${fret} (${fullPitchName})`,
+          lookupKey: `${alphaTabString}:${fret}`
+        };
+      });
+
+      return {
+        alphaTabString,
+        lineIndex,
+        openLabel,
+        titleLabel: `String ${lineIndex + 1} (${openLabel})`,
+        rowStyle: { '--string-thickness': `${thicknessPx.toFixed(2)}px` } as React.CSSProperties,
+        cells
+      };
+    });
+  }, [tuning, capo, globalTransposeSemitones]);
 
   const extractMarkersFromBeats = useCallback((
     beats: alphaTab.model.Beat[],
@@ -187,7 +273,6 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
           activeBars.add(beat.voice.bar);
         }
       } else {
-        // Fallback: if activeBeats only reported another track's beats, mirror that bar index on the selected track
         const barIdx = beats[0]?.voice.bar.index;
         if (barIdx !== undefined) {
           for (const s of track.staves) {
@@ -213,14 +298,14 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
 
   const selectedMarkers = useMemo(() => {
     void scoreEditRevision;
-    if (!selectedBeat) return [];
+    if (!selectedBeat || hasPlaybackContext) return [];
     return extractMarkersFromBeats([selectedBeat], 'selected');
-  }, [selectedBeat, extractMarkersFromBeats, scoreEditRevision]);
+  }, [selectedBeat, hasPlaybackContext, extractMarkersFromBeats, scoreEditRevision]);
 
   const staticBarMarkers = useMemo(() => {
     void scoreEditRevision;
     void trackNameRevision;
-    if (!track || isPercussion) return [];
+    if (hasPlaybackContext || !track || isPercussion) return [];
     const bars = new Set<alphaTab.model.Bar>();
     if (selectedBeat && selectedBeat.voice.bar.staff.track.index === track.index) {
       bars.add(selectedBeat.voice.bar);
@@ -232,22 +317,19 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
     }
     if (bars.size === 0) return [];
     return extractMarkersFromBeats(collectBarBeats(bars), 'bar');
-  }, [track, isPercussion, selectedBeat, currentBarIndex, extractMarkersFromBeats, scoreEditRevision, trackNameRevision]);
+  }, [hasPlaybackContext, track, isPercussion, selectedBeat, currentBarIndex, extractMarkersFromBeats, scoreEditRevision, trackNameRevision]);
 
   const markerLookup = useMemo(() => {
     const map = new Map<string, FretboardMarker>();
-    // 1. Lowest priority: all notes in the current bar
     const barMarkers = hasPlaybackContext ? playbackBarMarkers : staticBarMarkers;
     for (const marker of barMarkers) {
       map.set(`${marker.string}:${marker.fret}`, marker);
     }
-    // 2. Medium priority: selected beat when paused/editing
     if (!hasPlaybackContext) {
       for (const marker of selectedMarkers) {
         map.set(`${marker.string}:${marker.fret}`, marker);
       }
     }
-    // 3. Highest priority: notes actively sounding on the current playback beat
     for (const marker of playbackMarkers) {
       map.set(`${marker.string}:${marker.fret}`, marker);
     }
@@ -261,6 +343,17 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
     track &&
     selectedBeat.voice.bar.staff.track.index === track.index
   );
+
+  const handleBoardClick = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+    if (!canClickToEdit || !onFretClick) return;
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button.fretboard-cell');
+    if (!button || button.disabled) return;
+    const strVal = Number(button.dataset.string);
+    const fretVal = Number(button.dataset.fret);
+    if (Number.isFinite(strVal) && Number.isFinite(fretVal)) {
+      onFretClick(strVal, fretVal);
+    }
+  }, [canClickToEdit, onFretClick]);
 
   return (
     <section
@@ -322,85 +415,48 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
               '--fretboard-frets': TOTAL_FRETS + 1
             } as React.CSSProperties}
           >
-            {/* Fret numbers ruler */}
-            <div className="fretboard-numbers-row" aria-hidden="true">
-              <span className="fretboard-tuning-header">Str</span>
-              {Array.from({ length: TOTAL_FRETS + 1 }, (_, fret) => (
-                <span
-                  key={`num-${fret}`}
-                  className={[
-                    'fretboard-number',
-                    fret === 0 ? 'open-col' : '',
-                    SINGLE_INLAY_FRETS.has(fret) || DOUBLE_INLAY_FRETS.has(fret) ? 'inlay-fret' : ''
-                  ].filter(Boolean).join(' ')}
-                >
-                  {fret}
-                </span>
-              ))}
-            </div>
+            <FretboardNumbersRow />
 
             {/* Strings grid: top row = highest-pitched string (tuning[0], alphaTabString = stringCount) */}
-            <div className="fretboard-board">
-              {/* Inlay dots background layer */}
-              <div className="fretboard-inlays-layer" aria-hidden="true">
-                <span className="fretboard-tuning-spacer" />
-                {Array.from({ length: TOTAL_FRETS + 1 }, (_, fret) => (
-                  <span key={`inlay-${fret}`} className={`fretboard-inlay-col ${fret === 0 ? 'nut-col' : ''}`}>
-                    {SINGLE_INLAY_FRETS.has(fret) && <i className="fretboard-inlay-dot" />}
-                    {DOUBLE_INLAY_FRETS.has(fret) && (
-                      <>
-                        <i className="fretboard-inlay-dot double-top" />
-                        <i className="fretboard-inlay-dot double-bottom" />
-                      </>
-                    )}
-                    {capo > 0 && fret === capo && <i className="fretboard-capo-bar" />}
-                  </span>
-                ))}
-              </div>
+            <div className="fretboard-board" onClick={handleBoardClick}>
+              <FretboardInlaysLayer capo={capo} />
 
-              {tuning.map((openMidi, lineIndex) => {
-                const alphaTabString = stringCount - lineIndex;
-                const isSelectedString = canClickToEdit && selectedString === alphaTabString;
-                const thicknessPx = 1.15 + (lineIndex / Math.max(1, stringCount - 1)) * 1.65;
-                const openLabel = formatMidiNoteName(openMidi + capo + globalTransposeSemitones, true);
+              {stringModels.map(strModel => {
+                const isSelectedString = canClickToEdit && selectedString === strModel.alphaTabString;
 
                 return (
                   <div
-                    key={`str-${alphaTabString}`}
+                    key={`str-${strModel.alphaTabString}`}
                     className={`fretboard-string-row ${isSelectedString ? 'selected-string' : ''}`}
-                    style={{ '--string-thickness': `${thicknessPx.toFixed(2)}px` } as React.CSSProperties}
+                    style={strModel.rowStyle}
                   >
-                    <span className="fretboard-string-label" title={`String ${lineIndex + 1} (${openLabel})`}>
-                      {openLabel}
+                    <span className="fretboard-string-label" title={strModel.titleLabel}>
+                      {strModel.openLabel}
                     </span>
 
-                    {Array.from({ length: TOTAL_FRETS + 1 }, (_, fret) => {
-                      const marker = markerLookup.get(`${alphaTabString}:${fret}`);
-                      const soundingMidi = openMidi + capo + fret + globalTransposeSemitones;
-                      const pitchName = formatMidiNoteName(soundingMidi, false);
-                      const fullPitchName = formatMidiNoteName(soundingMidi, true);
-                      const badgeText = marker?.isDead
-                        ? 'X'
-                        : showNoteNames
-                          ? pitchName
-                          : String(fret);
-
+                    {strModel.cells.map(cell => {
+                      const marker = markerLookup.get(cell.lookupKey);
                       return (
                         <button
-                          key={`cell-${alphaTabString}-${fret}`}
+                          key={cell.lookupKey}
                           type="button"
-                          className={[
-                            'fretboard-cell',
-                            fret === 0 ? 'open-cell' : '',
-                            marker ? `active-${marker.source}` : ''
-                          ].filter(Boolean).join(' ')}
+                          data-string={strModel.alphaTabString}
+                          data-fret={cell.fret}
+                          className={
+                            marker
+                              ? cell.fret === 0
+                                ? `fretboard-cell open-cell active-${marker.source}`
+                                : `fretboard-cell active-${marker.source}`
+                              : cell.fret === 0
+                                ? 'fretboard-cell open-cell'
+                                : 'fretboard-cell'
+                          }
                           disabled={!canClickToEdit}
-                          onClick={() => canClickToEdit && onFretClick?.(alphaTabString, fret)}
-                          aria-label={`String ${lineIndex + 1} fret ${fret} (${fullPitchName})`}
+                          aria-label={cell.ariaLabel}
                         >
                           {marker && (
                             <span className="fretboard-note-dot">
-                              {badgeText}
+                              {marker.isDead ? 'X' : showNoteNames ? cell.pitchName : cell.fretLabel}
                             </span>
                           )}
                         </button>

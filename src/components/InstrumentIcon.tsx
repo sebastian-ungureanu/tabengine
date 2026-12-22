@@ -52,6 +52,8 @@ const TRACK_NAME_ICONS: Array<[RegExp, string]> = [
   [/\belectric\b.*\bguitar\b|\bguitar\b.*\belectric\b|\bguitar\b|\bdistortion\b|\boverdrive\b/, 'icons8-guitar-100.png']
 ];
 
+const trackIconCache = new WeakMap<alphaTab.model.Track, { key: string; fileName: string }>();
+
 const getIconFileName = (track: alphaTab.model.Track | null | undefined, category: InstrumentCategory) => {
   const explicitPreset = getExplicitTrackInstrumentPreset(track);
   if (explicitPreset) {
@@ -63,9 +65,20 @@ const getIconFileName = (track: alphaTab.model.Track | null | undefined, categor
     return matchedPreset.iconFileName;
   }
 
-  const trackName = track?.name.toLowerCase() ?? '';
-  const match = TRACK_NAME_ICONS.find(([pattern]) => pattern.test(trackName));
-  return match?.[1] ?? CATEGORY_ICONS[category];
+  if (track) {
+    const cacheKey = `${category}|${track.name}`;
+    const cached = trackIconCache.get(track);
+    if (cached && cached.key === cacheKey) {
+      return cached.fileName;
+    }
+    const trackName = track.name.toLowerCase();
+    const match = TRACK_NAME_ICONS.find(([pattern]) => pattern.test(trackName));
+    const fileName = match?.[1] ?? CATEGORY_ICONS[category];
+    trackIconCache.set(track, { key: cacheKey, fileName });
+    return fileName;
+  }
+
+  return CATEGORY_ICONS[category];
 };
 
 const InstrumentIcon = memo(({ track, preset, revision, className = '' }: InstrumentIconProps) => {
@@ -79,7 +92,7 @@ const InstrumentIcon = memo(({ track, preset, revision, className = '' }: Instru
       title={preset ? preset.label : category}
       aria-label={preset ? preset.label : category}
     >
-      <img src={`${MUSIC_ICON_BASE}${iconFileName}`} alt="" loading="lazy" decoding="async" />
+      <img src={`${MUSIC_ICON_BASE}${iconFileName}`} alt="" width={100} height={100} loading="lazy" decoding="async" />
     </span>
   );
 });

@@ -1,4 +1,4 @@
-import { memo, useId } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 export interface SpeedTrainerState {
   enabled: boolean;
@@ -58,13 +58,39 @@ export const PracticePopover = memo(({
   onToggleFretboard
 }: PracticePopoverProps) => {
   const uid = useId();
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const popoverProps = { popover: 'auto' } as Record<string, string>;
+
+  useEffect(() => {
+    const el = popoverRef.current;
+    if (!el) return;
+    const handleToggle = (event: Event) => {
+      const nextState = (event as ToggleEvent).newState;
+      setIsOpen(nextState ? nextState === 'open' : el.matches(':popover-open'));
+    };
+    el.addEventListener('toggle', handleToggle);
+    return () => el.removeEventListener('toggle', handleToggle);
+  }, []);
+
+  const barOptions = useMemo(() => {
+    if (!isOpen || !scoreLoaded || totalBars <= 0) return null;
+    return Array.from({ length: totalBars }, (_, i) => {
+      const barNum = i + 1;
+      return (
+        <option key={barNum} value={String(barNum)}>
+          Bar {barNum}
+        </option>
+      );
+    });
+  }, [isOpen, scoreLoaded, totalBars]);
 
   const startBar1 = loopBarRange ? loopBarRange.startBar + 1 : 1;
   const endBar1 = loopBarRange ? loopBarRange.endBar + 1 : Math.max(1, totalBars);
 
   return (
     <div
+      ref={popoverRef}
       id={popoverId}
       className="practice-popover"
       {...popoverProps}
@@ -193,7 +219,7 @@ export const PracticePopover = memo(({
           </button>
         </div>
 
-        {scoreLoaded && totalBars > 0 && (
+        {scoreLoaded && totalBars > 0 && isOpen && (
           <div className="practice-bar-bounds-row">
             <label htmlFor={`${uid}-loop-start`}>From</label>
             <select
@@ -205,9 +231,7 @@ export const PracticePopover = memo(({
                 onUpdateLoopBars(nextStart, Math.max(nextStart, curEnd));
               }}
             >
-              {Array.from({ length: totalBars }, (_, i) => i + 1).map(barNum => (
-                <option key={barNum} value={String(barNum)}>Bar {barNum}</option>
-              ))}
+              {barOptions}
             </select>
             <label htmlFor={`${uid}-loop-end`}>To</label>
             <select
@@ -219,9 +243,7 @@ export const PracticePopover = memo(({
                 onUpdateLoopBars(Math.min(curStart, nextEnd), nextEnd);
               }}
             >
-              {Array.from({ length: totalBars }, (_, i) => i + 1).map(barNum => (
-                <option key={barNum} value={String(barNum)}>Bar {barNum}</option>
-              ))}
+              {barOptions}
             </select>
           </div>
         )}

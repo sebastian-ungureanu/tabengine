@@ -1,18 +1,26 @@
-import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, useId } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback, useId, memo, lazy, Suspense } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import AlphaTabEditor, { type AlphaTabEditorRef, type TabCellClickEvent, type TabCellSelection } from './components/AlphaTabEditor';
-import BarEditorSection from './components/BarEditorSection';
-import ChordDiagram from './components/ChordDiagram';
-import FretboardView, { type FretboardViewRef } from './components/FretboardView';
+import type { FretboardViewRef } from './components/FretboardView';
 import InstrumentIcon from './components/InstrumentIcon';
-import NonStringNoteEditor from './components/NonStringNoteEditor';
 import PracticePopover, { type SpeedTrainerState } from './components/PracticePopover';
-import TechniqueDetailEditor, { type NoteDetailSnapshot } from './components/TechniqueDetailEditor';
+import type { NoteDetailSnapshot } from './components/TechniqueDetailEditor';
 import TimelineView, { type TimelineViewRef, type TrackSettings } from './components/TimelineView';
 import { ToolbarButton, ToolbarTooltipPortalProvider } from './components/ToolbarButton';
 import { assetPath } from './utils/assetPaths';
+import {
+  fetchAlbumArt,
+  getAlbumArtCacheKey,
+  getCachedAlbumArt,
+  type AlbumArtResult
+} from './utils/albumArt';
 import { resolveChordDiagramShape, type ChordDiagramShape } from './utils/chordShapes';
-import { repairGpBufferIfNeeded } from './utils/gpFileRepair';
+
+const BarEditorSection = lazy(() => import('./components/BarEditorSection'));
+const ChordDiagram = lazy(() => import('./components/ChordDiagram'));
+const FretboardView = lazy(() => import('./components/FretboardView'));
+const NonStringNoteEditor = lazy(() => import('./components/NonStringNoteEditor'));
+const TechniqueDetailEditor = lazy(() => import('./components/TechniqueDetailEditor'));
 import {
   applyInstrumentPresetToTrack,
   DEFAULT_TRACK_INSTRUMENT_ID,
@@ -49,9 +57,10 @@ import {
   serializeScoreCleanly,
   serializeSelectionCursor,
   type ScoreClipboardData,
-  type ScoreHistoryEntry
+  type ScoreHistoryEntry,
+  type SerializedScoreSnapshot
 } from './utils/scoreHistory';
-import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick, getTracksInOrder } from './utils/scoreUtils';
+import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick, getTracksInOrder, type ScoreBarTiming } from './utils/scoreUtils';
 import './App.css';
 
 type IconName = 'skip-back' | 'rewind' | 'play' | 'pause' | 'fast-forward' | 'stop' | 'minus' | 'plus' | 'arrow-up' | 'arrow-down' | 'metronome' | 'count-in' | 'reset' | 'song-prev' | 'song-next' | 'trash' | 'moon' | 'sun' | 'fullscreen' | 'fullscreen-exit' | 'undo' | 'redo' | 'loop' | 'fretboard';
@@ -116,7 +125,7 @@ type TechniqueId = 'vibrato' | 'bend' | 'slide' | 'harmonic' | 'tap' | 'grace' |
 type DefaultTrackType = 'guitar' | 'bass' | 'drums';
 type TimelineMode = 'bars' | 'timeline';
 type SelectionMode = 'single' | 'multi';
-type SidebarSectionId = 'display' | 'instrument' | 'tuning' | 'bar' | 'edit-note' | 'technique';
+type SidebarSectionId = 'display' | 'instrument' | 'bar' | 'edit-note' | 'technique';
 
 interface ScoreMetadata {
   title: string;
@@ -380,7 +389,7 @@ const isDefaultTrackTypeMatch = (track: alphaTab.model.Track, defaultTrackType: 
   }
 };
 
-const Icon = ({ name }: { name: IconName }) => {
+const Icon = memo(({ name }: { name: IconName }) => {
   switch (name) {
     case 'skip-back':
       return (
@@ -580,9 +589,10 @@ const Icon = ({ name }: { name: IconName }) => {
         </svg>
       );
   }
-};
+});
+Icon.displayName = 'Icon';
 
-const TechniqueIcon = ({ id }: { id: TechniqueId }) => {
+const TechniqueIcon = memo(({ id }: { id: TechniqueId }) => {
   switch (id) {
     case 'vibrato':
       return (
@@ -664,9 +674,10 @@ const TechniqueIcon = ({ id }: { id: TechniqueId }) => {
         </svg>
       );
   }
-};
+});
+TechniqueIcon.displayName = 'TechniqueIcon';
 
-const DurationIcon = ({ duration }: { duration: alphaTab.model.Duration }) => {
+const DurationIcon = memo(({ duration }: { duration: alphaTab.model.Duration }) => {
   if (duration === alphaTab.model.Duration.Whole) {
     return (
       <svg className="duration-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -704,7 +715,8 @@ const DurationIcon = ({ duration }: { duration: alphaTab.model.Duration }) => {
       {flagCount >= 4 && <path d="M12.8 13.4c2.4.8 3.9 2 3.9 3.4" />}
     </svg>
   );
-};
+});
+DurationIcon.displayName = 'DurationIcon';
 
 const cleanLyricLine = (line: string) => line
   .replace(/\s+/g, ' ')
@@ -1019,6 +1031,7 @@ function App() {
   const addTrackDialogRef = useRef<HTMLDialogElement>(null);
   const [tooltipPortal, setTooltipPortal] = useState<HTMLDivElement | null>(null);
   const practicePopoverId = useId();
+  const tuningSelectId = useId();
   const editorRef = useRef<AlphaTabEditorRef>(null);
   const timelineRef = useRef<TimelineViewRef>(null);
   const fretboardRef = useRef<FretboardViewRef>(null);
@@ -1035,7 +1048,15 @@ function App() {
   const undoStackRef = useRef<ScoreHistoryEntry[]>([]);
   const redoStackRef = useRef<ScoreHistoryEntry[]>([]);
   const pendingHistoryRestoreRef = useRef<ScoreHistoryEntry | null>(null);
+  const cachedBaselineRef = useRef<{
+    score: alphaTab.model.Score;
+    serializedScore: SerializedScoreSnapshot;
+  } | null>(null);
+  const baselineIdleTimerRef = useRef<{ id: number; kind: 'idle' | 'timeout' } | null>(null);
   const clipboardRef = useRef<ScoreClipboardData | null>(null);
+  const currentTimeSpanRef = useRef<HTMLSpanElement>(null);
+  const endTimeSpanRef = useRef<HTMLSpanElement>(null);
+  const displayedTimesRef = useRef({ currentSec: -1, endSec: -1 });
 
   const [score, setScore] = useState<alphaTab.model.Score | null>(null);
   const [appView, setAppView] = useState<'main' | 'preferences'>('main');
@@ -1044,11 +1065,14 @@ function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>('dark');
   const [leftPanelTab, setLeftPanelTab] = useState<'tabs' | 'chords' | 'lyrics'>('tabs');
   const [rightPanelTab, setRightPanelTab] = useState<'song' | 'playlist'>('song');
-  const [trackLyrics, setTrackLyrics] = useState<TrackLyrics[]>([]);
 
   const [activeTracks, setActiveTracks] = useState<number[]>([]);
   const [focusedTrackIndex, setFocusedTrackIndex] = useState<number | null>(null);
-  const [tuningTrackOverride, setTuningTrackOverride] = useState<number | null>(null);
+  const [customTuningContext, setCustomTuningContext] = useState<{
+    score: alphaTab.model.Score;
+    trackIndex: number;
+    stringCount: number;
+  } | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [zoom, setZoom] = useState(1);
   const selectedNoteRef = useRef<alphaTab.model.Note | null>(null);
@@ -1074,7 +1098,7 @@ function App() {
     timerId: number;
   } | null>(null);
   const [isMultiDigitPending, setIsMultiDigitPending] = useState(false);
-  const [playbackTime, setPlaybackTime] = useState({ currentTime: 0, endTime: 0, tempo: 0 });
+  const [playbackTempo, setPlaybackTempo] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [isMetronomeEnabled, setIsMetronomeEnabled] = useState(false);
   const [isCountInEnabled, setIsCountInEnabled] = useState(false);
@@ -1087,6 +1111,8 @@ function App() {
   const [showTabNoteDurations, setShowTabNoteDurations] = useState(false);
   const [defaultTrackType, setDefaultTrackType] = useState<DefaultTrackType>('guitar');
   const [playlist, setPlaylist] = useState<PlaylistSong[]>([]);
+  const [albumArtByKey, setAlbumArtByKey] = useState<Record<string, AlbumArtResult | null>>({});
+  const [failedArtUrls, setFailedArtUrls] = useState<Record<string, true>>({});
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [draggedPlaylistId, setDraggedPlaylistId] = useState<string | null>(null);
   const [playlistDropId, setPlaylistDropId] = useState<string | null>(null);
@@ -1132,6 +1158,23 @@ function App() {
   const [metadataDraft, setMetadataDraft] = useState<ScoreMetadata>(EMPTY_SCORE_METADATA);
   const [metadataSaveNotice, setMetadataSaveNotice] = useState('');
 
+  const updateTimeReadoutDom = useCallback((currentTimeMs: number, endTimeMs: number) => {
+    const nextCurrentSec = Math.max(0, Math.floor(currentTimeMs / 1000));
+    const nextEndSec = Math.max(0, Math.floor(endTimeMs / 1000));
+    if (displayedTimesRef.current.currentSec !== nextCurrentSec) {
+      displayedTimesRef.current.currentSec = nextCurrentSec;
+      if (currentTimeSpanRef.current) {
+        currentTimeSpanRef.current.textContent = formatTime(nextCurrentSec * 1000);
+      }
+    }
+    if (displayedTimesRef.current.endSec !== nextEndSec) {
+      displayedTimesRef.current.endSec = nextEndSec;
+      if (endTimeSpanRef.current) {
+        endTimeSpanRef.current.textContent = formatTime(nextEndSec * 1000);
+      }
+    }
+  }, []);
+
   const barTiming = useMemo(() => {
     void scoreEditRevision;
     return computeBarTiming(score);
@@ -1142,23 +1185,27 @@ function App() {
     return getTracksInOrder(score, trackOrder);
   }, [score, trackOrder, trackNameRevision]);
 
+  const activeTrackSet = useMemo(() => new Set(activeTracks), [activeTracks]);
+
   const selectedTrack = (
-    focusedTrackIndex !== null && activeTracks.includes(focusedTrackIndex)
+    focusedTrackIndex !== null && activeTrackSet.has(focusedTrackIndex)
       ? orderedTracks.find(track => track.index === focusedTrackIndex)
       : null
-  ) ?? orderedTracks.find(track => activeTracks.includes(track.index)) ?? orderedTracks[0] ?? null;
+  ) ?? orderedTracks.find(track => activeTrackSet.has(track.index)) ?? orderedTracks[0] ?? null;
 
-  const tuningTargetTrack = (
-    tuningTrackOverride !== null
-      ? orderedTracks.find(track => track.index === tuningTrackOverride)
-      : null
-  ) ?? selectedTrack;
+  const trackLyrics = useMemo(() => {
+    if (leftPanelTab !== 'lyrics' || !score) return [];
+    void trackNameRevision;
+    void scoreEditRevision;
+    return extractLyricsFromScore(score);
+  }, [leftPanelTab, score, trackNameRevision, scoreEditRevision]);
 
   const songChords = useMemo(() => {
+    if (leftPanelTab !== 'chords' || !score) return [];
     void trackNameRevision;
     void scoreEditRevision;
     return extractChordsFromScore(score, barTiming.barStartTicks);
-  }, [score, barTiming.barStartTicks, trackNameRevision, scoreEditRevision]);
+  }, [leftPanelTab, score, barTiming.barStartTicks, trackNameRevision, scoreEditRevision]);
 
   const chordCounts = useMemo(() => {
     const grouped = new Map<string, { count: number; shape: ChordDiagramShape | null }>();
@@ -1275,6 +1322,14 @@ function App() {
       if (pendingFretInputRef.current !== null) {
         window.clearTimeout(pendingFretInputRef.current.timerId);
         pendingFretInputRef.current = null;
+      }
+      if (baselineIdleTimerRef.current !== null) {
+        if (baselineIdleTimerRef.current.kind === 'idle' && typeof window.cancelIdleCallback === 'function') {
+          window.cancelIdleCallback(baselineIdleTimerRef.current.id);
+        } else {
+          window.clearTimeout(baselineIdleTimerRef.current.id);
+        }
+        baselineIdleTimerRef.current = null;
       }
     };
   }, []);
@@ -1451,27 +1506,38 @@ function App() {
     setSelectedNote(explicitNote ?? beat.notes[0] ?? null, { ...options, beat });
   }, [clearPendingFretInput, setSelectedNote, setSelectedTabCell]);
 
-  const tuningTargetStaff = tuningTargetTrack?.staves[0] ?? null;
-  const hasStringTuning = Boolean(tuningTargetStaff?.isStringed && !tuningTargetStaff?.isPercussion);
+  const selectedTrackStaff = selectedTrack?.staves[0] ?? null;
+  const hasStringTuning = Boolean(selectedTrackStaff?.isStringed && !selectedTrackStaff?.isPercussion);
   const currentTuningValues = useMemo(() => {
     void scoreEditRevision;
     void trackNameRevision;
-    return hasStringTuning && tuningTargetStaff ? [...tuningTargetStaff.tuning] : [];
-  }, [hasStringTuning, tuningTargetStaff, scoreEditRevision, trackNameRevision]);
-  const currentCapo = hasStringTuning && tuningTargetStaff ? tuningTargetStaff.capo : 0;
+    return hasStringTuning && selectedTrackStaff ? [...selectedTrackStaff.tuning] : [];
+  }, [hasStringTuning, selectedTrackStaff, scoreEditRevision, trackNameRevision]);
+  const currentCapo = hasStringTuning && selectedTrackStaff ? selectedTrackStaff.capo : 0;
   const tuningPresets = useMemo(
     () => (currentTuningValues.length > 0 ? getTuningPresetsForStringCount(currentTuningValues.length) : []),
     [currentTuningValues.length]
   );
   const currentTuningKey = currentTuningValues.join(',');
   const matchedTuningPreset = tuningPresets.find(preset => preset.key === currentTuningKey) ?? null;
-  const selectedTuningPresetValue = matchedTuningPreset?.key ?? '__custom__';
-  const tuningName = hasStringTuning && tuningTargetStaff
-    ? (matchedTuningPreset?.name || tuningTargetStaff.tuningName || 'Custom Tuning')
-    : tuningTargetTrack ? 'Not applicable' : '-';
+  const isCustomTuningMode = Boolean(
+    customTuningContext &&
+    score &&
+    selectedTrack &&
+    customTuningContext.score === score &&
+    customTuningContext.trackIndex === selectedTrack.index &&
+    customTuningContext.stringCount === currentTuningValues.length
+  );
+  const isCustomTuningSelected = isCustomTuningMode || !matchedTuningPreset;
+  const selectedTuningPresetValue = isCustomTuningSelected ? '__custom__' : matchedTuningPreset.key;
+  const tuningName = hasStringTuning && selectedTrackStaff
+    ? (isCustomTuningMode
+        ? 'Custom Tuning'
+        : matchedTuningPreset?.name || selectedTrackStaff.tuningName || 'Custom Tuning')
+    : selectedTrack ? 'Not applicable' : '-';
   const tuningNotes = hasStringTuning && currentTuningValues.length > 0
     ? `${formatTuningNotesLowToHigh(currentTuningValues, false)}${currentCapo > 0 ? ` · Capo ${currentCapo}` : ''}`
-    : tuningTargetTrack ? 'This track does not use string tuning.' : '-';
+    : selectedTrack ? 'This track does not use string tuning.' : '-';
   const canShiftTuningDown = currentTuningValues.length > 0 && currentTuningValues.every(midi => midi > MIN_TUNING_MIDI);
   const canShiftTuningUp = currentTuningValues.length > 0 && currentTuningValues.every(midi => midi < MAX_TUNING_MIDI);
   const selectedTrackInstrumentPreset = getTrackInstrumentPreset(selectedTrack);
@@ -1480,10 +1546,60 @@ function App() {
     ?? getTrackInstrumentPresetById(DEFAULT_TRACK_INSTRUMENT_ID)!;
   const songTitle = (score ? savedMetadata.title : '') || 'Untitled Song';
   const songArtist = (score ? savedMetadata.artist : '') || 'Unknown Artist';
+  const markArtUrlFailed = useCallback((url: string) => {
+    setFailedArtUrls(prev => (prev[url] ? prev : { ...prev, [url]: true }));
+  }, []);
+  const resolveAlbumArt = useCallback((query: { title?: string; artist?: string; album?: string }): AlbumArtResult | null => {
+    const key = getAlbumArtCacheKey(query);
+    if (!key) return null;
+    const art = Object.prototype.hasOwnProperty.call(albumArtByKey, key)
+      ? albumArtByKey[key]
+      : getCachedAlbumArt(query) ?? null;
+    if (!art || failedArtUrls[art.thumbUrl]) return null;
+    return art;
+  }, [albumArtByKey, failedArtUrls]);
+  const activeAlbumArt = useMemo(() => {
+    if (!score) return null;
+    return resolveAlbumArt(savedMetadata);
+  }, [score, savedMetadata, resolveAlbumArt]);
+  const activeBackdropArtUrl = activeAlbumArt && !failedArtUrls[activeAlbumArt.backdropUrl]
+    ? activeAlbumArt.backdropUrl
+    : null;
+
+  useEffect(() => {
+    let isCancelled = false;
+    const queriesToFetch = new Map<string, { title?: string; artist?: string; album?: string }>();
+
+    const enqueue = (query: { title?: string; artist?: string; album?: string }) => {
+      const key = getAlbumArtCacheKey(query);
+      if (!key || queriesToFetch.has(key)) return;
+      if (Object.prototype.hasOwnProperty.call(albumArtByKey, key)) return;
+      if (getCachedAlbumArt(query) !== undefined) return;
+      queriesToFetch.set(key, query);
+    };
+
+    if (score) {
+      enqueue(savedMetadata);
+    }
+    playlist.forEach(song => {
+      enqueue({ title: song.title, artist: song.artist, album: song.album });
+    });
+
+    queriesToFetch.forEach((query, key) => {
+      void fetchAlbumArt(query).then(result => {
+        if (isCancelled) return;
+        setAlbumArtByKey(prev => (prev[key] === result ? prev : { ...prev, [key]: result }));
+      });
+    });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [score, savedMetadata, playlist, albumArtByKey]);
   const hasMetadataChanges = Boolean(score) && METADATA_FIELDS.some(
     field => metadataDraft[field.key] !== savedMetadata[field.key]
   );
-  const tempo = playbackTime.tempo || score?.tempo || 100;
+  const tempo = playbackTempo || score?.tempo || 100;
   const lyricSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(`${songTitle} ${songArtist} lyrics`)}`;
   const showTabDurationToggle = showTablature && !showStandardNotation;
   const activePlaylistIndex = playlist.findIndex(song => song.id === activePlaylistId);
@@ -1536,6 +1652,17 @@ function App() {
     });
   }, []);
 
+  const cancelScheduledBaselineCapture = useCallback(() => {
+    const scheduled = baselineIdleTimerRef.current;
+    if (!scheduled) return;
+    if (scheduled.kind === 'idle' && typeof window.cancelIdleCallback === 'function') {
+      window.cancelIdleCallback(scheduled.id);
+    } else {
+      window.clearTimeout(scheduled.id);
+    }
+    baselineIdleTimerRef.current = null;
+  }, []);
+
   const temporarilyStripSelectionStyles = useCallback(() => {
     const styledNote = styledSelectedNoteRef.current;
     const styledBeat = styledSelectedBeatRef.current;
@@ -1559,6 +1686,29 @@ function App() {
     };
   }, []);
 
+  const scheduleIdleBaselineCapture = useCallback(() => {
+    cancelScheduledBaselineCapture();
+    cachedBaselineRef.current = null;
+
+    const runCapture = () => {
+      baselineIdleTimerRef.current = null;
+      const curScore = stateRef.current.score;
+      if (!curScore) return;
+      cachedBaselineRef.current = {
+        score: curScore,
+        serializedScore: serializeScoreCleanly(curScore, temporarilyStripSelectionStyles)
+      };
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(runCapture, { timeout: 600 });
+      baselineIdleTimerRef.current = { id, kind: 'idle' };
+    } else {
+      const id = window.setTimeout(runCapture, 140);
+      baselineIdleTimerRef.current = { id, kind: 'timeout' };
+    }
+  }, [cancelScheduledBaselineCapture, temporarilyStripSelectionStyles]);
+
   const captureHistoryEntry = useCallback((label: string, mergeKey?: string): ScoreHistoryEntry | null => {
     const curScore = stateRef.current.score;
     if (!curScore) return null;
@@ -1568,9 +1718,17 @@ function App() {
       clonedTrackSettings[Number(k)] = { ...v };
     }
 
+    let serializedScore: SerializedScoreSnapshot;
+    if (cachedBaselineRef.current && cachedBaselineRef.current.score === curScore) {
+      serializedScore = cachedBaselineRef.current.serializedScore;
+      cachedBaselineRef.current = null;
+    } else {
+      serializedScore = serializeScoreCleanly(curScore, temporarilyStripSelectionStyles);
+    }
+
     return {
       label,
-      serializedScore: serializeScoreCleanly(curScore, temporarilyStripSelectionStyles),
+      serializedScore,
       trackOrder: [...stateRef.current.trackOrder],
       activeTracks: [...stateRef.current.activeTracks],
       focusedTrackIndex: stateRef.current.focusedTrackIndex,
@@ -1595,10 +1753,12 @@ function App() {
       top.timestamp = now;
       redoStackRef.current = [];
       syncHistoryMeta();
+      scheduleIdleBaselineCapture();
       return;
     }
 
     const snapshot = captureHistoryEntry(label, mergeKey);
+    scheduleIdleBaselineCapture();
     if (!snapshot) return;
 
     stack.push(snapshot);
@@ -1607,7 +1767,7 @@ function App() {
     }
     redoStackRef.current = [];
     syncHistoryMeta();
-  }, [captureHistoryEntry, syncHistoryMeta]);
+  }, [captureHistoryEntry, scheduleIdleBaselineCapture, syncHistoryMeta]);
 
   const restoreHistoryEntry = useCallback((targetEntry: ScoreHistoryEntry) => {
     const api = editorRef.current?.api;
@@ -1692,8 +1852,20 @@ function App() {
       reader.onload = async (event) => {
         const data = event.target?.result;
         if (data instanceof ArrayBuffer) {
-          const prepared = await repairGpBufferIfNeeded(data);
-          loadScoreSource(prepared, { fallbackTitle: file.name });
+          const header = new Uint8Array(data, 0, Math.min(4, data.byteLength));
+          const isZip =
+            header.length === 4 &&
+            header[0] === 0x50 &&
+            header[1] === 0x4b &&
+            header[2] === 0x03 &&
+            header[3] === 0x04;
+          if (isZip) {
+            const { repairGpBufferIfNeeded } = await import('./utils/gpFileRepair');
+            const prepared = await repairGpBufferIfNeeded(data);
+            loadScoreSource(prepared, { fallbackTitle: file.name });
+          } else {
+            loadScoreSource(data, { fallbackTitle: file.name });
+          }
         } else if (data) {
           loadScoreSource(data, { fallbackTitle: file.name });
         }
@@ -1737,14 +1909,18 @@ function App() {
       setSavedMetadata(restoredMetadata);
       setMetadataDraft(restoredMetadata);
       setScore(loadedScore);
-      setTrackLyrics(extractLyricsFromScore(loadedScore));
       setTrackOrder(historyRestore.trackOrder);
       setActiveTracks(historyRestore.activeTracks);
       setFocusedTrackIndex(historyRestore.focusedTrackIndex);
-      setTuningTrackOverride(null);
       setTrackSettings(historyRestore.trackSettings);
       setTrackNameRevision(r => r + 1);
       setScoreEditRevision(r => r + 1);
+
+      cancelScheduledBaselineCapture();
+      cachedBaselineRef.current = {
+        score: loadedScore,
+        serializedScore: historyRestore.serializedScore
+      };
 
       setPlaylist(prev => prev.map(item => (
         item.id === activePlaylistId
@@ -1804,11 +1980,11 @@ function App() {
     setMetadataSaveNotice('');
 
     setScore(loadedScore);
-    setTrackLyrics(extractLyricsFromScore(loadedScore));
     setPlaybackSpeed(1);
     setTempoDraft(null);
     editorRef.current?.setPlaybackSpeed(1);
-    setPlaybackTime({ currentTime: 0, endTime: 0, tempo: loadedScore.tempo || 100 });
+    updateTimeReadoutDom(0, 0);
+    setPlaybackTempo(loadedScore.tempo || 100);
     setTrackOrder(loadedScore.tracks.map(track => track.index));
     setActivePlaylistId(playlistId);
     setPlaylist(prev => {
@@ -1837,7 +2013,6 @@ function App() {
     const defaultTrack = loadedScore.tracks.find(track => isDefaultTrackTypeMatch(track, curDefaultTrackType)) || loadedScore.tracks[0];
     setActiveTracks(defaultTrack ? [defaultTrack.index] : []);
     setFocusedTrackIndex(defaultTrack ? defaultTrack.index : null);
-    setTuningTrackOverride(null);
 
     const initialSettings: Record<number, TrackSettings> = {};
     loadedScore.tracks.forEach(track => {
@@ -1849,7 +2024,8 @@ function App() {
       };
     });
     setTrackSettings(initialSettings);
-  }, [activePlaylistId, selectTabCell, syncHistoryMeta]);
+    scheduleIdleBaselineCapture();
+  }, [activePlaylistId, cancelScheduledBaselineCapture, scheduleIdleBaselineCapture, selectTabCell, syncHistoryMeta, updateTimeReadoutDom]);
 
   const switchPlaylistSong = (song: PlaylistSong) => {
     if (song.id === activePlaylistId) return;
@@ -1889,14 +2065,15 @@ function App() {
       setActivePlaylistId(null);
       setActiveTracks([]);
       setFocusedTrackIndex(null);
-      setTuningTrackOverride(null);
       setTrackOrder([]);
-      setTrackLyrics([]);
       setTrackSettings({});
       setIsPlaying(false);
       setPlaybackSpeed(1);
       setTempoDraft(null);
-      setPlaybackTime({ currentTime: 0, endTime: 0, tempo: 0 });
+      updateTimeReadoutDom(0, 0);
+      setPlaybackTempo(0);
+      cancelScheduledBaselineCapture();
+      cachedBaselineRef.current = null;
       undoStackRef.current = [];
       redoStackRef.current = [];
       syncHistoryMeta();
@@ -1983,9 +2160,7 @@ function App() {
     }
 
     const nextTempo = Math.round(getFileTempoAtTick(tick) * stateRef.current.playbackSpeed);
-    setPlaybackTime(prev => (
-      prev.tempo === nextTempo ? prev : { ...prev, tempo: nextTempo }
-    ));
+    setPlaybackTempo(prev => (prev === nextTempo ? prev : nextTempo));
   }, [getFileTempoAtTick]);
 
   const handleTimelineSeek = useCallback((tick: number, trackIndex?: number) => {
@@ -2306,8 +2481,17 @@ function App() {
 
   const onTabCellSelect = useCallback((event: TabCellClickEvent) => {
     const clickedTrackIndex = event.beat.voice.bar.staff.track.index;
+    const clickedBarIndex = event.beat.voice.bar.index;
+    const activeLoopRange = stateRef.current.loopBarRange;
+    if (
+      activeLoopRange &&
+      (clickedBarIndex < activeLoopRange.startBar || clickedBarIndex > activeLoopRange.endBar)
+    ) {
+      editorRef.current?.setLoopRange(null, false);
+      setLoopBarRange(null);
+      setIsLoopEnabled(false);
+    }
     setFocusedTrackIndex(clickedTrackIndex);
-    setTuningTrackOverride(null);
     selectTabCell(event.beat, event.string, event.note);
     onSeek(getBeatPlaybackTick(event.beat, stateRef.current.barTiming.barStartTicks), { scrollToCursor: false });
   }, [onSeek, selectTabCell]);
@@ -2479,6 +2663,9 @@ function App() {
     range: { startBar: number; endBar: number } | null,
     enableLoop?: boolean
   ) => {
+    if (!range && enableLoop === false) {
+      editorRef.current?.setLoopRange(null, false);
+    }
     setLoopBarRange(prev => {
       if (!range) return null;
       if (prev && prev.startBar === range.startBar && prev.endBar === range.endBar) {
@@ -2547,7 +2734,15 @@ function App() {
   }, []);
 
   const handleSheetPlaybackRangeSelected = useCallback((range: { startTick: number; endTick: number } | null) => {
-    if (!range || stateRef.current.barTiming.barStartTicks.length === 0) return;
+    if (!range) {
+      if (stateRef.current.loopBarRange !== null) {
+        editorRef.current?.setLoopRange(null, false);
+        setLoopBarRange(null);
+        setIsLoopEnabled(false);
+      }
+      return;
+    }
+    if (stateRef.current.barTiming.barStartTicks.length === 0) return;
     const { barStartTicks } = stateRef.current.barTiming;
     const startBar = findBarIndexAtTick(barStartTicks, range.startTick);
     const endBar = Math.max(startBar, findBarIndexAtTick(barStartTicks, Math.max(range.startTick, range.endTick - 1)));
@@ -2565,7 +2760,7 @@ function App() {
     setTempoDraft(null);
     editorRef.current?.setPlaybackSpeed(speed);
     const fileBpm = getFileTempoAtTick(currentTickRef.current);
-    setPlaybackTime(prev => ({ ...prev, tempo: Math.round(fileBpm * speed) }));
+    setPlaybackTempo(Math.round(fileBpm * speed));
   }, [getFileTempoAtTick]);
 
   const handleUpdateSpeedTrainer = useCallback((patch: Partial<SpeedTrainerState>) => {
@@ -2910,36 +3105,52 @@ function App() {
       setCurrentBarIndex(prev => (prev === nextBar ? prev : nextBar));
     }
 
-    const nextCurrentSec = Math.max(0, Math.floor(args.currentTime / 1000));
-    const nextEndSec = Math.max(0, Math.floor(args.endTime / 1000));
+    updateTimeReadoutDom(args.currentTime, args.endTime);
+
     const nextTempo = Math.round(args.modifiedTempo || args.originalTempo || stateRef.current.score?.tempo || 100);
+    setPlaybackTempo(prev => (prev === nextTempo ? prev : nextTempo));
+  }, [updateTimeReadoutDom]);
 
-    setPlaybackTime(prev => {
-      const prevCurrentSec = Math.max(0, Math.floor(prev.currentTime / 1000));
-      const prevEndSec = Math.max(0, Math.floor(prev.endTime / 1000));
-      if (prevCurrentSec === nextCurrentSec && prevEndSec === nextEndSec && prev.tempo === nextTempo) {
-        return prev;
-      }
-      return {
-        currentTime: args.currentTime,
-        endTime: args.endTime,
-        tempo: nextTempo
-      };
-    });
-  }, []);
-
-  const seekToSongStart = () => {
+  const seekToSongStart = useCallback(() => {
     onSeek(0);
-  };
+  }, [onSeek]);
 
-  const seekByBars = (barOffset: number) => {
-    const { barStartTicks } = barTiming;
+  const seekByBars = useCallback((barOffset: number) => {
+    const { barStartTicks } = stateRef.current.barTiming;
     if (barStartTicks.length === 0) return;
 
-    const currentBarIndex = findBarIndexAtTick(barStartTicks, currentTickRef.current);
-    const nextBarIndex = Math.max(0, Math.min(barStartTicks.length - 1, currentBarIndex + barOffset));
+    const curBarIndex = findBarIndexAtTick(barStartTicks, currentTickRef.current);
+    const nextBarIndex = Math.max(0, Math.min(barStartTicks.length - 1, curBarIndex + barOffset));
     onSeek(barStartTicks[nextBarIndex]);
-  };
+  }, [onSeek]);
+
+  const handleRewindBar = useCallback(() => {
+    seekByBars(-1);
+  }, [seekByBars]);
+
+  const handleForwardBar = useCallback(() => {
+    seekByBars(1);
+  }, [seekByBars]);
+
+  const handlePlayPause = useCallback(() => {
+    editorRef.current?.playPause();
+  }, []);
+
+  const handleStop = useCallback(() => {
+    editorRef.current?.stop();
+  }, []);
+
+  const handleUpdateLoopBars = useCallback((startBar: number, endBar: number) => {
+    handleLoopBarRangeChange({ startBar, endBar }, true);
+  }, [handleLoopBarRangeChange]);
+
+  const handleToggleFretboard = useCallback(() => {
+    setShowFretboard(v => !v);
+  }, []);
+
+  const handleCloseFretboard = useCallback(() => {
+    setShowFretboard(false);
+  }, []);
 
   const handleTrackSettingsChange = useCallback((trackIndex: number, settings: Partial<TrackSettings>) => {
     setTrackSettings(prev => {
@@ -3009,7 +3220,6 @@ function App() {
 
     setActiveTracks(newTracks);
     setFocusedTrackIndex(newTracks.includes(trackIndex) ? trackIndex : newTracks[0] ?? null);
-    setTuningTrackOverride(null);
   }, [selectTabCell]);
 
   const reorderTracks = useCallback((sourceTrackIndex: number, targetTrackIndex: number) => {
@@ -3244,7 +3454,6 @@ function App() {
       curSelectionMode === 'single' ? [newTrackIndex] : [...prev, newTrackIndex]
     ));
     setFocusedTrackIndex(newTrackIndex);
-    setTuningTrackOverride(null);
 
     if (!stateRef.current.isPlaying) {
       editorRef.current?.reloadMidi(true);
@@ -3502,7 +3711,6 @@ function App() {
     const nextActive = remappedActive.length > 0 ? remappedActive : [nextOrder[0] ?? curScore.tracks[0].index];
     setActiveTracks(nextActive);
     setFocusedTrackIndex(prev => (prev !== null ? (indexRemap.get(prev) ?? nextActive[0] ?? null) : nextActive[0] ?? null));
-    setTuningTrackOverride(prev => (prev !== null ? (indexRemap.get(prev) ?? null) : null));
 
     setTrackSettings(prev => {
       const next: Record<number, TrackSettings> = {};
@@ -3514,7 +3722,6 @@ function App() {
       return next;
     });
 
-    setTrackLyrics(extractLyricsFromScore(curScore));
     setPlaylist(prev => prev.map(item => (
       item.id === activePlaylistId
         ? { ...item, trackCount: curScore.tracks.length }
@@ -3562,7 +3769,7 @@ function App() {
     const nextPlaybackSpeed = nextTempo / fileTempoAtCurrentTick;
     setPlaybackSpeed(nextPlaybackSpeed);
     setTempoDraft(null);
-    setPlaybackTime(prev => ({ ...prev, tempo: nextTempo }));
+    setPlaybackTempo(nextTempo);
     editorRef.current?.setPlaybackSpeed(nextPlaybackSpeed);
   };
 
@@ -3581,10 +3788,7 @@ function App() {
     setPlaybackSpeed(1);
     setTempoDraft(null);
     editorRef.current?.setPlaybackSpeed(1);
-    setPlaybackTime(prev => ({
-      ...prev,
-      tempo: Math.round(getFileTempoAtTick(currentTickRef.current))
-    }));
+    setPlaybackTempo(Math.round(getFileTempoAtTick(currentTickRef.current)));
   };
 
   const toggleMetronome = () => {
@@ -3749,6 +3953,20 @@ function App() {
     const note = selectedNoteRef.current;
     if (!note) return;
 
+    let changedFromBar = note.beat.voice.bar.index;
+    const trackLinkedNoteBar = (linked: alphaTab.model.Note | null | undefined) => {
+      if (linked) {
+        changedFromBar = Math.min(changedFromBar, linked.beat.voice.bar.index);
+      }
+    };
+    trackLinkedNoteBar(note.slideOrigin);
+    trackLinkedNoteBar(note.slideTarget);
+    trackLinkedNoteBar(note.tieOrigin);
+    trackLinkedNoteBar(note.tieDestination);
+    trackLinkedNoteBar(note.letRingDestination);
+    trackLinkedNoteBar(note.hammerPullOrigin);
+    trackLinkedNoteBar(note.hammerPullDestination);
+
     recordUndoSnapshot(`Toggle ${technique}`);
 
     switch (technique) {
@@ -3777,6 +3995,7 @@ function App() {
           note.slideTarget = nextNote;
           if (nextNote) {
             nextNote.slideOrigin = note;
+            trackLinkedNoteBar(nextNote);
           }
         }
         break;
@@ -3807,6 +4026,7 @@ function App() {
         } else {
           note.isLetRing = true;
           note.letRingDestination = alphaTab.model.Note.nextNoteOnSameLine(note);
+          trackLinkedNoteBar(note.letRingDestination);
         }
         break;
       case 'tie':
@@ -3818,10 +4038,13 @@ function App() {
           note.tieDestination = nextNote;
           nextNote.tieOrigin = note;
           nextNote.isTieDestination = true;
+          trackLinkedNoteBar(nextNote);
         }
         break;
       case 'hammerPull': {
         if (hasHammerPull(note)) {
+          const inferred = findHammerPullOriginForNote(note);
+          trackLinkedNoteBar(inferred);
           clearSelectedNoteHammerPull();
         } else {
           const nextNote = alphaTab.model.Note.findHammerPullDestination(note) || alphaTab.model.Note.nextNoteOnSameLine(note);
@@ -3829,12 +4052,13 @@ function App() {
           note.isHammerPullOrigin = true;
           note.hammerPullDestination = nextNote;
           nextNote.hammerPullOrigin = note;
+          trackLinkedNoteBar(nextNote);
         }
         break;
       }
     }
 
-    rerenderEditedNote();
+    rerenderEditedNote(changedFromBar);
   };
 
   const handleApplyBendPreset = useCallback((presetId: string) => {
@@ -3945,7 +4169,11 @@ function App() {
     rerenderEditedNote(beat.voice.bar.index);
   }, [recordUndoSnapshot, rerenderEditedNote, syncSelectedElementStyles]);
 
-  const selectFirstBeatOfBar = useCallback((barIndex: number, scrollToCursor = true) => {
+  const selectFirstBeatOfBar = useCallback((
+    barIndex: number,
+    scrollToCursor = true,
+    precomputedTiming?: ScoreBarTiming
+  ) => {
     const curScore = stateRef.current.score;
     if (!curScore || curScore.masterBars.length === 0) return;
     const clampedBar = Math.max(0, Math.min(curScore.masterBars.length - 1, barIndex));
@@ -3966,9 +4194,17 @@ function App() {
       selectTabCell(firstBeat, targetStr);
     }
 
-    const timing = computeBarTiming(curScore);
+    const timing = precomputedTiming ?? (
+      stateRef.current.barTiming.barStartTicks.length === curScore.masterBars.length
+        ? stateRef.current.barTiming
+        : computeBarTiming(curScore)
+    );
     onSeek(timing.barStartTicks[clampedBar] ?? 0, { scrollToCursor });
   }, [onSeek, selectTabCell]);
+
+  const handleSelectBarFromEditor = useCallback((idx: number) => {
+    selectFirstBeatOfBar(idx, true);
+  }, [selectFirstBeatOfBar]);
 
   const commitStructuralBarEdit = useCallback((changedFromBar: number, selectBarIdx?: number) => {
     const api = editorRef.current?.api;
@@ -3977,13 +4213,14 @@ function App() {
 
     syncSelectedElementStyles(null, null, { render: false });
     curScore.finish(api.settings);
-    editorRef.current?.refreshBarTiming();
+    const nextTiming = computeBarTiming(curScore);
+    editorRef.current?.refreshBarTiming(nextTiming.barStartTicks);
     api.render({ reuseViewport: true, firstChangedMasterBar: Math.max(0, changedFromBar) });
     editorRef.current?.reloadMidi(true);
     setScoreEditRevision(r => r + 1);
 
     if (selectBarIdx !== undefined) {
-      selectFirstBeatOfBar(selectBarIdx, false);
+      selectFirstBeatOfBar(selectBarIdx, false, nextTiming);
     } else {
       syncSelectedElementStyles(selectedNoteRef.current, selectedBeatRef.current, { render: false });
     }
@@ -4120,7 +4357,7 @@ function App() {
               aria-expanded={isAppMenuOpen}
               onClick={() => setIsAppMenuOpen(open => !open)}
             >
-              <img src={assetPath('tabengine_logo.png')} alt="" />
+              <img src={assetPath('tabengine_logo.png')} alt="" width={42} height={42} decoding="async" />
             </ToolbarButton>
             {isAppMenuOpen && (
               <div className="app-menu-popover" role="menu">
@@ -4154,16 +4391,16 @@ function App() {
             <ToolbarButton className="icon-button transport-button" onClick={seekToSongStart} isDisabled={!score} aria-label="Skip to start" tooltip="Skip to start">
               <Icon name="skip-back" />
             </ToolbarButton>
-            <ToolbarButton className="icon-button transport-button" onClick={() => seekByBars(-1)} isDisabled={!score} aria-label="Rewind" tooltip="Rewind 1 bar">
+            <ToolbarButton className="icon-button transport-button" onClick={handleRewindBar} isDisabled={!score} aria-label="Rewind" tooltip="Rewind 1 bar">
               <Icon name="rewind" />
             </ToolbarButton>
-            <ToolbarButton className="play-button" onClick={() => editorRef.current?.playPause()} isDisabled={!score} aria-label={isPlaying ? 'Pause' : 'Play'} tooltip={isPlaying ? 'Pause (Space)' : 'Play (Space)'}>
+            <ToolbarButton className="play-button" onClick={handlePlayPause} isDisabled={!score} aria-label={isPlaying ? 'Pause' : 'Play'} tooltip={isPlaying ? 'Pause (Space)' : 'Play (Space)'}>
               <Icon name={isPlaying ? 'pause' : 'play'} />
             </ToolbarButton>
-            <ToolbarButton className="icon-button transport-button" onClick={() => seekByBars(1)} isDisabled={!score} aria-label="Forward" tooltip="Forward 1 bar">
+            <ToolbarButton className="icon-button transport-button" onClick={handleForwardBar} isDisabled={!score} aria-label="Forward" tooltip="Forward 1 bar">
               <Icon name="fast-forward" />
             </ToolbarButton>
-            <ToolbarButton className="icon-button transport-button" onClick={() => editorRef.current?.stop()} isDisabled={!score} aria-label="Stop" tooltip="Stop">
+            <ToolbarButton className="icon-button transport-button" onClick={handleStop} isDisabled={!score} aria-label="Stop" tooltip="Stop">
               <Icon name="stop" />
             </ToolbarButton>
             <ToolbarButton
@@ -4183,9 +4420,9 @@ function App() {
               <Icon name="loop" />
             </ToolbarButton>
             <div className="time-readout">
-              <span>{formatTime(playbackTime.currentTime)}</span>
+              <span ref={currentTimeSpanRef}>0:00</span>
               <span>/</span>
-              <span>{formatTime(playbackTime.endTime)}</span>
+              <span ref={endTimeSpanRef}>0:00</span>
             </div>
             <div className="history-cluster" role="group" aria-label="History controls">
               <ToolbarButton
@@ -4224,9 +4461,22 @@ function App() {
               </span>
             </ToolbarButton>
 
-            <div className="song-title-block">
-              <strong>{songTitle}</strong>
-              <span>{songArtist}</span>
+            <div className={`song-title-block ${activeAlbumArt ? 'has-album-art' : ''}`}>
+              {activeAlbumArt && (
+                <img
+                  className="song-title-artwork"
+                  src={activeAlbumArt.thumbUrl}
+                  alt={`${songTitle} album art`}
+                  width={36}
+                  height={36}
+                  decoding="async"
+                  onError={() => markArtUrlFailed(activeAlbumArt.thumbUrl)}
+                />
+              )}
+              <div className="song-title-copy">
+                <strong>{songTitle}</strong>
+                <span>{songArtist}</span>
+              </div>
             </div>
 
             <ToolbarButton
@@ -4263,7 +4513,7 @@ function App() {
                   aria-label="Metronome"
                   tooltip={isMetronomeEnabled ? 'Metronome: On' : 'Metronome: Off'}
                 >
-                  <img src={assetPath('music-icons/icons8-metronome-100.png')} alt="" />
+                  <img src={assetPath('music-icons/icons8-metronome-100.png')} alt="" width={100} height={100} decoding="async" />
                 </ToolbarButton>
                 Tempo
               </span>
@@ -4328,7 +4578,7 @@ function App() {
 
             <ToolbarButton
               className={`icon-button count-in-toggle-button ${showFretboard ? 'active' : ''}`}
-              onClick={() => setShowFretboard(v => !v)}
+              onClick={handleToggleFretboard}
               aria-pressed={showFretboard}
               aria-label="Live fretboard"
               tooltip={showFretboard ? 'Hide live fretboard (F)' : 'Show live fretboard (F)'}
@@ -4368,7 +4618,7 @@ function App() {
               onSetLoopStartAtCurrent={setLoopStartAtCurrent}
               onSetLoopEndAtCurrent={setLoopEndAtCurrent}
               onLoopCurrentBar={loopCurrentBar}
-              onUpdateLoopBars={(s, e) => handleLoopBarRangeChange({ startBar: s, endBar: e }, true)}
+              onUpdateLoopBars={handleUpdateLoopBars}
               onClearLoop={clearLoop}
               speedTrainer={speedTrainer}
               onUpdateSpeedTrainer={handleUpdateSpeedTrainer}
@@ -4378,7 +4628,7 @@ function App() {
               globalTransposeSemitones={globalTransposeSemitones}
               onGlobalTransposeChange={handleGlobalTransposeChange}
               showFretboard={showFretboard}
-              onToggleFretboard={() => setShowFretboard(v => !v)}
+              onToggleFretboard={handleToggleFretboard}
             />
           </div>
 
@@ -4417,7 +4667,7 @@ function App() {
               onClick={() => toolbarFileInputRef.current?.click()}
               tooltip="Open a Guitar Pro file (.gp, .gp3, .gp4, .gp5, .gpx)"
             >
-              <img src={assetPath('music-icons/icons8-rhythm-100.png')} alt="" />
+              <img src={assetPath('music-icons/icons8-rhythm-100.png')} alt="" width={100} height={100} decoding="async" />
               Load song
             </ToolbarButton>
             <input
@@ -4522,7 +4772,7 @@ function App() {
                     <div className="side-track-list">
                       {score ? orderedTracks.map((track, trackPosition) => {
                         const settings = trackSettings[track.index] || DEFAULT_TRACK_SETTINGS;
-                        const active = activeTracks.includes(track.index);
+                        const active = activeTrackSet.has(track.index);
                         const previousTrack = orderedTracks[trackPosition - 1];
                         const nextTrack = orderedTracks[trackPosition + 1];
                         return (
@@ -4720,7 +4970,11 @@ function App() {
                               <strong>{chord.name}</strong>
                               <span>{chord.count}</span>
                             </div>
-                            {chord.shape && <ChordDiagram shape={chord.shape} />}
+                            {chord.shape && (
+                              <Suspense fallback={null}>
+                                <ChordDiagram shape={chord.shape} />
+                              </Suspense>
+                            )}
                           </button>
                         ))}
                       </div>
@@ -4824,7 +5078,28 @@ function App() {
             </aside>
 
             <section className="center-stage">
-              <div className={`editor-container ${!score ? 'has-getting-started' : ''}`}>
+              <div className="editor-stage">
+                {score && activeBackdropArtUrl && (
+                  <div className="editor-artwork-backdrop" aria-hidden="true">
+                    <div className="editor-artwork-half left">
+                      <img
+                        src={activeBackdropArtUrl}
+                        alt=""
+                        decoding="async"
+                        onError={() => markArtUrlFailed(activeBackdropArtUrl)}
+                      />
+                    </div>
+                    <div className="editor-artwork-half right">
+                      <img
+                        src={activeBackdropArtUrl}
+                        alt=""
+                        decoding="async"
+                        onError={() => markArtUrlFailed(activeBackdropArtUrl)}
+                      />
+                    </div>
+                  </div>
+                )}
+                <div className={`editor-container ${!score ? 'has-getting-started' : ''}`}>
                 {!score && (
                   <section className="getting-started-screen" aria-labelledby="getting-started-title">
                     <div className="getting-started-panel">
@@ -4834,7 +5109,14 @@ function App() {
                         {GETTING_STARTED_STEPS.map((step, index) => (
                           <li key={step.title}>
                             <div className="getting-started-card-visual">
-                              <img src={step.imageSrc} alt={step.imageAlt} />
+                              <img
+                                src={step.imageSrc}
+                                alt={step.imageAlt}
+                                width={290}
+                                height={132}
+                                decoding="async"
+                                {...(index === 0 ? { fetchPriority: 'high' as const } : {})}
+                              />
                             </div>
                             <div className="getting-started-card-copy">
                               <span className="getting-started-step-number">{index + 1}</span>
@@ -4849,7 +5131,7 @@ function App() {
                       <div className="getting-started-actions">
                         <button className="ghost-button" type="button" onClick={loadDemo}>Demo</button>
                         <label className="file-input-label">
-                          <img src={assetPath('music-icons/icons8-rhythm-100.png')} alt="" />
+                          <img src={assetPath('music-icons/icons8-rhythm-100.png')} alt="" width={100} height={100} decoding="async" />
                           Load song
                           <input type="file" accept=".gp,.gp3,.gp4,.gp5,.gpx" onChange={handleFileChange} />
                         </label>
@@ -4869,31 +5151,34 @@ function App() {
                   onPlayerFinished={advanceSpeedTrainerOnLoopWrap}
                   onSheetPlaybackRangeSelected={handleSheetPlaybackRangeSelected}
                 />
+                </div>
               </div>
               {showFretboard && (
-                <FretboardView
-                  ref={fretboardRef}
-                  track={selectedTrack}
-                  selectedBeat={selectedBeatModel}
-                  selectedString={selectedTabCell?.string ?? null}
-                  currentBarIndex={currentBarIndex}
-                  scoreEditRevision={scoreEditRevision}
-                  trackNameRevision={trackNameRevision}
-                  globalTransposeSemitones={globalTransposeSemitones}
-                  onFretClick={handleFretboardClick}
-                  onClose={() => setShowFretboard(false)}
-                />
+                <Suspense fallback={null}>
+                  <FretboardView
+                    ref={fretboardRef}
+                    track={selectedTrack}
+                    selectedBeat={selectedBeatModel}
+                    selectedString={selectedTabCell?.string ?? null}
+                    currentBarIndex={currentBarIndex}
+                    scoreEditRevision={scoreEditRevision}
+                    trackNameRevision={trackNameRevision}
+                    globalTransposeSemitones={globalTransposeSemitones}
+                    onFretClick={handleFretboardClick}
+                    onClose={handleCloseFretboard}
+                  />
+                </Suspense>
               )}
             </section>
 
             <aside className="right-panel">
               <div className="inspector-tabs">
                 <button className={rightPanelTab === 'song' ? 'active' : ''} type="button" onClick={() => setRightPanelTab('song')}>
-                  <img src={assetPath('music-icons/icons8-music-heart-100.png')} alt="" />
+                  <img src={assetPath('music-icons/icons8-music-heart-100.png')} alt="" width={100} height={100} decoding="async" />
                   Song
                 </button>
                 <button className={rightPanelTab === 'playlist' ? 'active' : ''} type="button" onClick={() => setRightPanelTab('playlist')}>
-                  <img src={assetPath('music-icons/icons8-albums-100.png')} alt="" />
+                  <img src={assetPath('music-icons/icons8-albums-100.png')} alt="" width={100} height={100} decoding="async" />
                   Playlist
                 </button>
               </div>
@@ -4943,184 +5228,189 @@ function App() {
                           ))}
                         </select>
                       </label>
-                    </div>
-                  </section>
 
-                  <section className="panel-section collapsible-panel-section">
-                    {renderSidebarSectionHeader('tuning', 'Tuning')}
-                    <div
-                      className="collapsible-section-content tuning-panel-content"
-                      id={getSidebarSectionContentId('tuning')}
-                      hidden={isSidebarSectionCollapsed('tuning')}
-                    >
-                      {orderedTracks.length > 1 && tuningTargetTrack && (
-                        <label className="instrument-select-field">
-                          <span>Track</span>
-                          <select
-                            value={String(tuningTargetTrack.index)}
-                            onChange={(e) => {
-                              const nextIndex = parseInt(e.target.value, 10);
-                              if (Number.isFinite(nextIndex)) {
-                                setTuningTrackOverride(nextIndex);
-                              }
-                            }}
-                            aria-label="Track to tune"
-                          >
-                            {orderedTracks.map((track, position) => (
-                              <option value={String(track.index)} key={track.index}>
-                                {position + 1}. {track.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
+                      <div className="tuning-panel-content">
+                        <span className="edit-subsection-label">Tuning</span>
 
-                      <div className="tuning-card">
-                        <img src={assetPath('music-icons/icons8-tuning-fork-100.png')} alt="" />
-                        <div>
-                          <strong title={tuningName}>{tuningName}</strong>
-                          <span>{tuningNotes}</span>
-                        </div>
-                      </div>
-
-                      {hasStringTuning && tuningTargetTrack && currentTuningValues.length > 0 && (
-                        <>
-                          <label className="instrument-select-field">
-                            <span>Tuning preset</span>
+                        {hasStringTuning && selectedTrack && currentTuningValues.length > 0 ? (
+                          <div className="tuning-card-selector">
+                            <label htmlFor={tuningSelectId} className="visually-hidden">
+                              Tuning
+                            </label>
+                            <div className="tuning-card tuning-card-interactive" aria-hidden="true">
+                              <img src={assetPath('music-icons/icons8-tuning-fork-100.png')} alt="" width={100} height={100} loading="lazy" decoding="async" />
+                              <div>
+                                <strong title={tuningName}>{tuningName}</strong>
+                                <span>{tuningNotes}</span>
+                              </div>
+                              <svg className="tuning-card-chevron" viewBox="0 0 16 16" aria-hidden="true">
+                                <path d="M4.5 6.25 8 9.75l3.5-3.5" />
+                              </svg>
+                            </div>
                             <select
+                              id={tuningSelectId}
+                              name="tuning"
+                              className="tuning-card-native-select"
                               value={selectedTuningPresetValue}
-                              onChange={(e) => applyTrackTuningPreset(tuningTargetTrack.index, e.target.value)}
-                              aria-label="Tuning preset"
+                              onChange={(e) => {
+                                const nextValue = e.target.value;
+                                if (nextValue === '__custom__') {
+                                  if (score) {
+                                    setCustomTuningContext({
+                                      score,
+                                      trackIndex: selectedTrack.index,
+                                      stringCount: currentTuningValues.length
+                                    });
+                                  }
+                                  return;
+                                }
+                                setCustomTuningContext(null);
+                                applyTrackTuningPreset(selectedTrack.index, nextValue);
+                              }}
                             >
-                              {!matchedTuningPreset && (
-                                <option value="__custom__">
-                                  Custom ({formatTuningNotesLowToHigh(currentTuningValues, false)})
-                                </option>
-                              )}
                               {tuningPresets.map(preset => (
                                 <option value={preset.key} key={preset.key}>
                                   {preset.name} ({preset.notesLabel})
                                 </option>
                               ))}
+                              <option value="__custom__">
+                                {matchedTuningPreset
+                                  ? 'Custom Tuning'
+                                  : `Custom Tuning (${formatTuningNotesLowToHigh(currentTuningValues, false)})`}
+                              </option>
                             </select>
-                          </label>
-
-                          <div className="tuning-quick-row">
-                            <select
-                              className="tuning-string-count-select"
-                              value={String(currentTuningValues.length)}
-                              onChange={(e) => {
-                                const nextCount = parseInt(e.target.value, 10);
-                                if (Number.isFinite(nextCount)) {
-                                  changeTrackStringCount(tuningTargetTrack.index, nextCount);
-                                }
-                              }}
-                              aria-label="Number of strings"
-                            >
-                              {!TUNING_STRING_COUNTS.includes(currentTuningValues.length as 4 | 5 | 6 | 7) && (
-                                <option value={String(currentTuningValues.length)}>
-                                  {currentTuningValues.length} strings
-                                </option>
-                              )}
-                              {TUNING_STRING_COUNTS.map(count => (
-                                <option value={String(count)} key={count}>
-                                  {count} strings
-                                </option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              disabled={!canShiftTuningDown}
-                              onClick={() => shiftTrackTuningSemitones(tuningTargetTrack.index, -1)}
-                              title="Tune all strings down ½ step"
-                              aria-label="Tune all strings down half step"
-                            >
-                              -½
-                            </button>
-                            <button
-                              type="button"
-                              disabled={!canShiftTuningUp}
-                              onClick={() => shiftTrackTuningSemitones(tuningTargetTrack.index, 1)}
-                              title="Tune all strings up ½ step"
-                              aria-label="Tune all strings up half step"
-                            >
-                              +½
-                            </button>
                           </div>
-
-                          <div className="tuning-strings-list" role="group" aria-label="Per-string tuning">
-                            {currentTuningValues.map((midi, arrayIndex) => {
-                              const stringNumber = arrayIndex + 1;
-                              return (
-                                <div className="tuning-string-row" key={stringNumber}>
-                                  <span className="tuning-string-badge" title={`String ${stringNumber}`}>
-                                    {stringNumber}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    disabled={midi <= MIN_TUNING_MIDI}
-                                    onClick={() => updateTrackStringPitch(tuningTargetTrack.index, arrayIndex, midi - 1)}
-                                    aria-label={`Lower string ${stringNumber} by one semitone`}
-                                    title="Lower ½ step"
-                                  >
-                                    <Icon name="minus" />
-                                  </button>
-                                  <select
-                                    value={String(midi)}
-                                    onChange={(e) => {
-                                      const nextMidi = parseInt(e.target.value, 10);
-                                      if (Number.isFinite(nextMidi)) {
-                                        updateTrackStringPitch(tuningTargetTrack.index, arrayIndex, nextMidi);
-                                      }
-                                    }}
-                                    aria-label={`String ${stringNumber} pitch`}
-                                  >
-                                    {TUNING_MIDI_OPTIONS.map(option => (
-                                      <option value={String(option.midi)} key={option.midi}>
-                                        {option.label}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <button
-                                    type="button"
-                                    disabled={midi >= MAX_TUNING_MIDI}
-                                    onClick={() => updateTrackStringPitch(tuningTargetTrack.index, arrayIndex, midi + 1)}
-                                    aria-label={`Raise string ${stringNumber} by one semitone`}
-                                    title="Raise ½ step"
-                                  >
-                                    <Icon name="plus" />
-                                  </button>
-                                </div>
-                              );
-                            })}
-                          </div>
-
-                          <div className="tuning-capo-row">
-                            <span>Capo</span>
-                            <div className="tuning-capo-controls">
-                              <button
-                                type="button"
-                                disabled={currentCapo <= MIN_CAPO}
-                                onClick={() => updateTrackCapo(tuningTargetTrack.index, currentCapo - 1)}
-                                aria-label="Decrease capo fret"
-                              >
-                                <Icon name="minus" />
-                              </button>
-                              <span className="tuning-capo-value">
-                                {currentCapo === 0 ? 'Off' : `Fret ${currentCapo}`}
-                              </span>
-                              <button
-                                type="button"
-                                disabled={currentCapo >= MAX_CAPO}
-                                onClick={() => updateTrackCapo(tuningTargetTrack.index, currentCapo + 1)}
-                                aria-label="Increase capo fret"
-                              >
-                                <Icon name="plus" />
-                              </button>
+                        ) : (
+                          <div className="tuning-card">
+                            <img src={assetPath('music-icons/icons8-tuning-fork-100.png')} alt="" width={100} height={100} loading="lazy" decoding="async" />
+                            <div>
+                              <strong title={tuningName}>{tuningName}</strong>
+                              <span>{tuningNotes}</span>
                             </div>
                           </div>
-                        </>
-                      )}
+                        )}
+
+                        {hasStringTuning && selectedTrack && currentTuningValues.length > 0 && (
+                          <>
+                            <div className="tuning-quick-row">
+                              <select
+                                className="tuning-string-count-select"
+                                value={String(currentTuningValues.length)}
+                                onChange={(e) => {
+                                  const nextCount = parseInt(e.target.value, 10);
+                                  if (Number.isFinite(nextCount)) {
+                                    changeTrackStringCount(selectedTrack.index, nextCount);
+                                  }
+                                }}
+                                aria-label="Number of strings"
+                              >
+                                {!TUNING_STRING_COUNTS.includes(currentTuningValues.length as 4 | 5 | 6 | 7) && (
+                                  <option value={String(currentTuningValues.length)}>
+                                    {currentTuningValues.length} strings
+                                  </option>
+                                )}
+                                {TUNING_STRING_COUNTS.map(count => (
+                                  <option value={String(count)} key={count}>
+                                    {count} strings
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={!canShiftTuningDown}
+                                onClick={() => shiftTrackTuningSemitones(selectedTrack.index, -1)}
+                                title="Tune all strings down ½ step"
+                                aria-label="Tune all strings down half step"
+                              >
+                                -½
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!canShiftTuningUp}
+                                onClick={() => shiftTrackTuningSemitones(selectedTrack.index, 1)}
+                                title="Tune all strings up ½ step"
+                                aria-label="Tune all strings up half step"
+                              >
+                                +½
+                              </button>
+                            </div>
+
+                            {isCustomTuningSelected && (
+                              <div className="tuning-strings-list" role="group" aria-label="Per-string tuning">
+                                {currentTuningValues.map((midi, arrayIndex) => {
+                                  const stringNumber = arrayIndex + 1;
+                                  return (
+                                    <div className="tuning-string-row" key={stringNumber}>
+                                      <span className="tuning-string-badge" title={`String ${stringNumber}`}>
+                                        {stringNumber}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        disabled={midi <= MIN_TUNING_MIDI}
+                                        onClick={() => updateTrackStringPitch(selectedTrack.index, arrayIndex, midi - 1)}
+                                        aria-label={`Lower string ${stringNumber} by one semitone`}
+                                        title="Lower ½ step"
+                                      >
+                                        <Icon name="minus" />
+                                      </button>
+                                      <select
+                                        value={String(midi)}
+                                        onChange={(e) => {
+                                          const nextMidi = parseInt(e.target.value, 10);
+                                          if (Number.isFinite(nextMidi)) {
+                                            updateTrackStringPitch(selectedTrack.index, arrayIndex, nextMidi);
+                                          }
+                                        }}
+                                        aria-label={`String ${stringNumber} pitch`}
+                                      >
+                                        {TUNING_MIDI_OPTIONS.map(option => (
+                                          <option value={String(option.midi)} key={option.midi}>
+                                            {option.label}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <button
+                                        type="button"
+                                        disabled={midi >= MAX_TUNING_MIDI}
+                                        onClick={() => updateTrackStringPitch(selectedTrack.index, arrayIndex, midi + 1)}
+                                        aria-label={`Raise string ${stringNumber} by one semitone`}
+                                        title="Raise ½ step"
+                                      >
+                                        <Icon name="plus" />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            <div className="tuning-capo-row">
+                              <span>Capo</span>
+                              <div className="tuning-capo-controls">
+                                <button
+                                  type="button"
+                                  disabled={currentCapo <= MIN_CAPO}
+                                  onClick={() => updateTrackCapo(selectedTrack.index, currentCapo - 1)}
+                                  aria-label="Decrease capo fret"
+                                >
+                                  <Icon name="minus" />
+                                </button>
+                                <span className="tuning-capo-value">
+                                  {currentCapo === 0 ? 'Off' : `Fret ${currentCapo}`}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={currentCapo >= MAX_CAPO}
+                                  onClick={() => updateTrackCapo(selectedTrack.index, currentCapo + 1)}
+                                  aria-label="Increase capo fret"
+                                >
+                                  <Icon name="plus" />
+                                </button>
+                              </div>
+                            </div>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </section>
 
@@ -5131,24 +5421,28 @@ function App() {
                       id={getSidebarSectionContentId('bar')}
                       hidden={isSidebarSectionCollapsed('bar')}
                     >
-                      <BarEditorSection
-                        score={score}
-                        activeBarIndex={selectedBeat ? selectedBeat.barNumber - 1 : currentBarIndex}
-                        activeStaff={selectedBeatModel?.voice.bar.staff ?? selectedTrack?.staves[0] ?? null}
-                        scoreEditRevision={scoreEditRevision}
-                        hasBarClipboard={clipboard?.kind === 'bar'}
-                        onSelectBarIndex={(idx) => selectFirstBeatOfBar(idx, true)}
-                        onInsertBar={handleInsertBar}
-                        onDuplicateBar={handleDuplicateBar}
-                        onDeleteBar={handleDeleteBar}
-                        onCopyBar={handleCopyBar}
-                        onPasteBar={handlePaste}
-                        onChangeTimeSignature={handleChangeTimeSignature}
-                        onChangeKeySignature={handleChangeKeySignature}
-                        onChangeBarTempo={handleChangeBarTempo}
-                        onChangeBarSection={handleChangeBarSection}
-                        onChangeBarRepeats={handleChangeBarRepeats}
-                      />
+                      {!isSidebarSectionCollapsed('bar') && (
+                        <Suspense fallback={null}>
+                          <BarEditorSection
+                            score={score}
+                            activeBarIndex={selectedBeat ? selectedBeat.barNumber - 1 : currentBarIndex}
+                            activeStaff={selectedBeatModel?.voice.bar.staff ?? selectedTrack?.staves[0] ?? null}
+                            scoreEditRevision={scoreEditRevision}
+                            hasBarClipboard={clipboard?.kind === 'bar'}
+                            onSelectBarIndex={handleSelectBarFromEditor}
+                            onInsertBar={handleInsertBar}
+                            onDuplicateBar={handleDuplicateBar}
+                            onDeleteBar={handleDeleteBar}
+                            onCopyBar={handleCopyBar}
+                            onPasteBar={handlePaste}
+                            onChangeTimeSignature={handleChangeTimeSignature}
+                            onChangeKeySignature={handleChangeKeySignature}
+                            onChangeBarTempo={handleChangeBarTempo}
+                            onChangeBarSection={handleChangeBarSection}
+                            onChangeBarRepeats={handleChangeBarRepeats}
+                          />
+                        </Suspense>
+                      )}
                     </div>
                   </section>
 
@@ -5263,14 +5557,16 @@ function App() {
                         )}
 
                         {selectedBeat && !selectedBeat.isStringed && selectedBeatModel && (
-                          <NonStringNoteEditor
-                            beat={selectedBeatModel}
-                            isPercussion={selectedBeat.isPercussion}
-                            scoreEditRevision={scoreEditRevision}
-                            onToggleDrumPad={handleToggleDrumPad}
-                            onTogglePitchedNote={handleTogglePitchedNote}
-                            onStepBeat={handleStepNonStringBeat}
-                          />
+                          <Suspense fallback={null}>
+                            <NonStringNoteEditor
+                              beat={selectedBeatModel}
+                              isPercussion={selectedBeat.isPercussion}
+                              scoreEditRevision={scoreEditRevision}
+                              onToggleDrumPad={handleToggleDrumPad}
+                              onTogglePitchedNote={handleTogglePitchedNote}
+                              onStepBeat={handleStepNonStringBeat}
+                            />
+                          </Suspense>
                         )}
 
                         {selectedBeat && (
@@ -5431,17 +5727,21 @@ function App() {
                           );
                         })}
                       </div>
-                      <TechniqueDetailEditor
-                        detail={selectedNoteDetail}
-                        onApplyBendPreset={handleApplyBendPreset}
-                        onApplyCustomBendPoints={handleApplyCustomBendPoints}
-                        onChangeHarmonic={handleChangeHarmonic}
-                        onChangeSlide={handleChangeSlide}
-                        onChangeVibratoWidth={handleChangeVibratoWidth}
-                        onToggleGhost={handleToggleGhost}
-                        onToggleStaccato={handleToggleStaccato}
-                        onCycleAccent={handleCycleAccent}
-                      />
+                      {selectedNoteDetail && (
+                        <Suspense fallback={null}>
+                          <TechniqueDetailEditor
+                            detail={selectedNoteDetail}
+                            onApplyBendPreset={handleApplyBendPreset}
+                            onApplyCustomBendPoints={handleApplyCustomBendPoints}
+                            onChangeHarmonic={handleChangeHarmonic}
+                            onChangeSlide={handleChangeSlide}
+                            onChangeVibratoWidth={handleChangeVibratoWidth}
+                            onToggleGhost={handleToggleGhost}
+                            onToggleStaccato={handleToggleStaccato}
+                            onCycleAccent={handleCycleAccent}
+                          />
+                        </Suspense>
+                      )}
                     </div>
                   </section>
                 </>
@@ -5452,43 +5752,66 @@ function App() {
                   <h2>Playlist</h2>
                   {playlist.length > 0 ? (
                     <div className="playlist-list">
-                      {playlist.map((song, index) => (
-                        <div
-                          className={[
-                            'playlist-item',
-                            song.id === activePlaylistId ? 'active' : '',
-                            song.id === draggedPlaylistId ? 'dragging' : '',
-                            song.id === playlistDropId && song.id !== draggedPlaylistId ? 'drop-target' : ''
-                          ].filter(Boolean).join(' ')}
-                          key={song.id}
-                          draggable
-                          onDragStart={(event) => handlePlaylistDragStart(event, song)}
-                          onDragOver={(event) => handlePlaylistDragOver(event, song)}
-                          onDrop={(event) => handlePlaylistDrop(event, song)}
-                          onDragEnd={clearPlaylistDragState}
-                        >
-                          <button className="playlist-select" type="button" onClick={() => switchPlaylistSong(song)}>
-                            <span className="playlist-index">{index + 1}</span>
-                            <span className="playlist-meta">
-                              <strong>{song.title}</strong>
-                              <small>
-                                {song.artist}
-                                {song.album ? ` - ${song.album}` : ''}
-                              </small>
-                              <em>{song.trackCount} {song.trackCount === 1 ? 'track' : 'tracks'}</em>
-                            </span>
-                          </button>
-                          <button
-                            className="playlist-delete-button"
-                            type="button"
-                            onClick={() => deletePlaylistSong(song)}
-                            aria-label={`Remove ${song.title} from playlist`}
-                            title={`Remove ${song.title}`}
+                      {playlist.map((song, index) => {
+                        const songArt = resolveAlbumArt({
+                          title: song.title,
+                          artist: song.artist,
+                          album: song.album
+                        });
+                        return (
+                          <div
+                            className={[
+                              'playlist-item',
+                              song.id === activePlaylistId ? 'active' : '',
+                              song.id === draggedPlaylistId ? 'dragging' : '',
+                              song.id === playlistDropId && song.id !== draggedPlaylistId ? 'drop-target' : ''
+                            ].filter(Boolean).join(' ')}
+                            key={song.id}
+                            draggable
+                            onDragStart={(event) => handlePlaylistDragStart(event, song)}
+                            onDragOver={(event) => handlePlaylistDragOver(event, song)}
+                            onDrop={(event) => handlePlaylistDrop(event, song)}
+                            onDragEnd={clearPlaylistDragState}
                           >
-                            <Icon name="trash" />
-                          </button>
-                        </div>
-                      ))}
+                            <button className="playlist-select" type="button" onClick={() => switchPlaylistSong(song)}>
+                              {songArt ? (
+                                <span className="playlist-artwork-wrap">
+                                  <img
+                                    className="playlist-artwork"
+                                    src={songArt.thumbUrl}
+                                    alt=""
+                                    width={38}
+                                    height={38}
+                                    loading="lazy"
+                                    decoding="async"
+                                    onError={() => markArtUrlFailed(songArt.thumbUrl)}
+                                  />
+                                  <span className="playlist-artwork-index">{index + 1}</span>
+                                </span>
+                              ) : (
+                                <span className="playlist-index">{index + 1}</span>
+                              )}
+                              <span className="playlist-meta">
+                                <strong>{song.title}</strong>
+                                <small>
+                                  {song.artist}
+                                  {song.album ? ` - ${song.album}` : ''}
+                                </small>
+                                <em>{song.trackCount} {song.trackCount === 1 ? 'track' : 'tracks'}</em>
+                              </span>
+                            </button>
+                            <button
+                              className="playlist-delete-button"
+                              type="button"
+                              onClick={() => deletePlaylistSong(song)}
+                              aria-label={`Remove ${song.title} from playlist`}
+                              title={`Remove ${song.title}`}
+                            >
+                              <Icon name="trash" />
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : (
                     <div className="playlist-empty">
@@ -5508,8 +5831,10 @@ function App() {
 
           <TimelineView
             ref={timelineRef}
-            key={activePlaylistId || 'timeline-empty'}
             score={score}
+            activeSongId={activePlaylistId || 'timeline-empty'}
+            barTiming={barTiming}
+            themeMode={themeMode}
             scoreEditRevision={scoreEditRevision}
             trackNameRevision={trackNameRevision}
             orderedTrackIndices={trackOrder}
@@ -5682,7 +6007,7 @@ function App() {
             target="_blank"
             rel="noreferrer"
           >
-            <img src={assetPath('GitHub_Invertocat_White.svg')} alt="" />
+            <img src={assetPath('GitHub_Invertocat_White.svg')} alt="" width={16} height={16} loading="lazy" decoding="async" />
             sebastian-ungureanu/tabengine
           </a>
         </footer>

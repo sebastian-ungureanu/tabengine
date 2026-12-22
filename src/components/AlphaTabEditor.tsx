@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useImperativeHandle, forwardRef, memo } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useImperativeHandle, forwardRef, memo } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import { assetPath } from '../utils/assetPaths';
-import { computeBarTiming, getBeatPlaybackTick } from '../utils/scoreUtils';
+import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick } from '../utils/scoreUtils';
 
 export interface TabCellSelection {
   beat: alphaTab.model.Beat;
@@ -52,8 +52,8 @@ export interface AlphaTabEditorRef {
   setMetronomeVolume: (volume: number) => void;
   setCountInVolume: (volume: number) => void;
   seekToTick: (tick: number, options?: { scrollToCursor?: boolean; waitForRender?: boolean }) => void;
-  reloadMidi: (preserveTick?: boolean) => void;
-  refreshBarTiming: () => void;
+  reloadMidi: (preserveTick?: boolean, immediate?: boolean) => void;
+  refreshBarTiming: (barStartTicks?: number[]) => void;
   api: alphaTab.AlphaTabApi | null;
 }
 
@@ -230,8 +230,16 @@ const resolvePointerToTabCell = (
 const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((props, ref) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const tabCursorRef = useRef<HTMLDivElement>(null);
+  const surfaceRef = useRef<HTMLElement | null>(null);
   const apiRef = useRef<alphaTab.AlphaTabApi | null>(null);
   const barStartTicksRef = useRef<number[]>([]);
+  const lastScrolledMasterBarRef = useRef<alphaTab.rendering.MasterBarBounds | null>(null);
+  const isPointerDownOnSurfaceRef = useRef(false);
+  const playerReadyRef = useRef(false);
+  const soundFontRequestedRef = useRef(false);
+  const soundFontLoadedRequestedRef = useRef(false);
+  const midiReloadTimerRef = useRef<number | null>(null);
+  const pendingMidiPreserveTickRef = useRef(true);
   const pendingSeekScrollTickRef = useRef<number | null>(null);
   const pendingPostRenderScrollRef = useRef(false);
   const pendingRestoreTickRef = useRef<number | null>(null);
@@ -250,6 +258,68 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
   useLayoutEffect(() => {
     propsRef.current = props;
   });
+
+  const getCachedSurface = useCallback((container: HTMLDivElement): HTMLElement | null => {
+    const cached = surfaceRef.current;
+    if (cached && cached.isConnected && container.contains(cached)) {
+      return cached;
+    }
+    const found = container.querySelector('.at-surface') as HTMLElement | null;
+    surfaceRef.current = found;
+    return found;
+  }, []);
+
+  const ensureSoundFontLoaded = useCallback(() => {
+    soundFontRequestedRef.current = true;
+    const api = apiRef.current;
+    if (!api || !playerReadyRef.current || soundFontLoadedRequestedRef.current) return;
+    soundFontLoadedRequestedRef.current = true;
+    api.loadSoundFont(assetPath('alphatab/soundfont/sonivox.sf3'), false);
+  }, []);
+
+  const syncSheetLoopHighlight = useCallback((
+    api: alphaTab.AlphaTabApi,
+    range: { startTick: number; endTick: number } | null
+  ) => {
+    if (!range || range.endTick <= range.startTick) {
+      api.clearPlaybackRangeHighlight();
+      return;
+    }
+
+    const barStartTicks = barStartTicksRef.current;
+    const primaryTrack = api.tracks[0] ?? api.score?.tracks[0];
+    const staff = primaryTrack?.staves[0];
+    if (!staff || staff.bars.length === 0 || barStartTicks.length === 0) return;
+
+    const startBar = findBarIndexAtTick(barStartTicks, range.startTick);
+    const endBar = Math.max(startBar, findBarIndexAtTick(barStartTicks, Math.max(range.startTick, range.endTick - 1)));
+    const startBeats = staff.bars[startBar]?.voices[0]?.beats;
+    const endBeats = staff.bars[endBar]?.voices[0]?.beats;
+    const startBeat = startBeats?.[0] ?? null;
+    const endBeat = endBeats && endBeats.length > 0 ? endBeats[endBeats.length - 1] : null;
+
+    if (startBeat && endBeat && startBeat !== endBeat) {
+      api.highlightPlaybackRange(startBeat, endBeat);
+    }
+  }, []);
+
+  const executeMidiReload = useCallback((preserveTick: boolean, resumePlayback = false) => {
+    if (midiReloadTimerRef.current !== null) {
+      window.clearTimeout(midiReloadTimerRef.current);
+      midiReloadTimerRef.current = null;
+    }
+    const api = apiRef.current;
+    if (!api?.score) return;
+
+    ensureSoundFontLoaded();
+    barStartTicksRef.current = computeBarTiming(api.score).barStartTicks;
+    const wasPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
+    if (preserveTick) {
+      pendingRestoreTickRef.current = api.tickPosition;
+    }
+    pendingResumePlaybackRef.current = resumePlayback || wasPlaying;
+    api.loadMidiForScore();
+  }, [ensureSoundFontLoaded]);
 
   const updateTabCursorOverlay = useRef(() => {
     const cursorEl = tabCursorRef.current;
@@ -296,15 +366,14 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       centerX = tabBeatBounds.realBounds.x + Math.min(26 * scale, tabBeatBounds.realBounds.w / 2);
     }
 
-    const surface = container.querySelector('.at-surface') as HTMLElement | null;
+    const surface = getCachedSurface(container);
     const outerRect = container.parentElement?.getBoundingClientRect();
     const surfaceRect = surface?.getBoundingClientRect();
     const offsetX = surfaceRect && outerRect ? surfaceRect.left - outerRect.left : 0;
     const offsetY = surfaceRect && outerRect ? surfaceRect.top - outerRect.top : 0;
 
     cursorEl.style.display = 'block';
-    cursorEl.style.left = `${offsetX + centerX - boxW / 2}px`;
-    cursorEl.style.top = `${offsetY + centerY - boxH / 2}px`;
+    cursorEl.style.transform = `translate3d(${offsetX + centerX - boxW / 2}px, ${offsetY + centerY - boxH / 2}px, 0)`;
     cursorEl.style.width = `${boxW}px`;
     cursorEl.style.height = `${boxH}px`;
   });
@@ -320,11 +389,13 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
 
     let isDisposed = false;
     const scrollElement = container.closest('.editor-container') as HTMLElement | null;
+    const surfaceContainer = container.parentElement;
 
     const api = new alphaTab.AlphaTabApi(container, {
       core: {
         fontDirectory: assetPath('alphatab/font/'),
         includeNoteBounds: true,
+        logLevel: import.meta.env.DEV ? alphaTab.LogLevel.Warning : alphaTab.LogLevel.Error,
       },
       player: {
         playerMode: alphaTab.PlayerMode.EnabledAutomatic,
@@ -338,7 +409,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
         scrollOffsetY: -56,
         scrollSpeed: 180,
         nativeBrowserSmoothScroll: true,
-        soundFont: assetPath('alphatab/soundfont/sonivox.sf2'),
+        positionUpdateIntervalInMilliseconds: 16,
       },
       display: {
         layoutMode: alphaTab.LayoutMode.Page,
@@ -384,32 +455,36 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
 
     const scrollBeatIntoView = (beatBounds: alphaTab.rendering.BeatBounds, force = false) => {
       if (shouldIgnoreCursorScroll(beatBounds)) return;
+      if (!scrollElement || !surfaceContainer) return;
 
-      const scrollContainer = containerRef.current?.closest('.editor-container') as HTMLElement | null;
-      const surfaceContainer = containerRef.current?.parentElement;
-      if (!scrollContainer || !surfaceContainer) return;
+      const masterBarBounds = beatBounds.barBounds.masterBarBounds;
+      if (!force && lastScrolledMasterBarRef.current === masterBarBounds) {
+        pendingSeekScrollTickRef.current = null;
+        return;
+      }
+      lastScrolledMasterBarRef.current = masterBarBounds;
 
-      const barBounds = beatBounds.barBounds.masterBarBounds.realBounds;
+      const barBounds = masterBarBounds.realBounds;
       const verticalPadding = 56;
       const horizontalPadding = 32;
       const barTop = surfaceContainer.offsetTop + barBounds.y;
       const barBottom = barTop + barBounds.h;
-      const visibleTop = scrollContainer.scrollTop;
-      const visibleBottom = visibleTop + scrollContainer.clientHeight;
+      const visibleTop = scrollElement.scrollTop;
+      const visibleBottom = visibleTop + scrollElement.clientHeight;
       const barLeft = surfaceContainer.offsetLeft + barBounds.x;
       const barRight = barLeft + barBounds.w;
-      const visibleLeft = scrollContainer.scrollLeft;
-      const visibleRight = visibleLeft + scrollContainer.clientWidth;
+      const visibleLeft = scrollElement.scrollLeft;
+      const visibleRight = visibleLeft + scrollElement.clientWidth;
 
       const nextTop = force || barTop < visibleTop + verticalPadding || barBottom > visibleBottom - verticalPadding
         ? Math.max(0, barTop - verticalPadding)
-        : scrollContainer.scrollTop;
+        : scrollElement.scrollTop;
       const nextLeft = force || barLeft < visibleLeft + horizontalPadding || barRight > visibleRight - horizontalPadding
         ? Math.max(0, barLeft - horizontalPadding)
-        : scrollContainer.scrollLeft;
+        : scrollElement.scrollLeft;
 
-      if (nextTop !== scrollContainer.scrollTop || nextLeft !== scrollContainer.scrollLeft) {
-        scrollContainer.scrollTo({
+      if (nextTop !== scrollElement.scrollTop || nextLeft !== scrollElement.scrollLeft) {
+        scrollElement.scrollTo({
           top: nextTop,
           left: nextLeft,
           behavior: force ? 'auto' : 'smooth'
@@ -429,10 +504,37 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     };
 
     apiRef.current = api;
+    playerReadyRef.current = false;
+    soundFontRequestedRef.current = false;
+    soundFontLoadedRequestedRef.current = false;
+
+    api.playerReady.on(() => {
+      if (isDisposed) return;
+      playerReadyRef.current = true;
+      if (soundFontRequestedRef.current && !soundFontLoadedRequestedRef.current) {
+        soundFontLoadedRequestedRef.current = true;
+        api.loadSoundFont(assetPath('alphatab/soundfont/sonivox.sf3'), false);
+      }
+    });
+
+    // Warm up the compressed SF3 soundfont during idle time after initial paint
+    // so first playback is instant without competing with initial LCP assets.
+    let idleWarmupId: number | null = null;
+    const scheduleWarmup = () => {
+      if (isDisposed || soundFontRequestedRef.current) return;
+      ensureSoundFontLoaded();
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+      idleWarmupId = window.requestIdleCallback(scheduleWarmup, { timeout: 2500 });
+    } else {
+      idleWarmupId = window.setTimeout(scheduleWarmup, 1200);
+    }
 
     api.scoreLoaded.on((score) => {
       if (isDisposed) return;
+      lastScrolledMasterBarRef.current = null;
       barStartTicksRef.current = computeBarTiming(score).barStartTicks;
+      ensureSoundFontLoaded();
       propsRef.current.onScoreLoaded?.(score);
     });
 
@@ -500,7 +602,13 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     api.playbackRangeChanged.on((args) => {
       if (isDisposed) return;
       const pr = args.playbackRange;
-      if (!pr || pr.endTick <= pr.startTick) return;
+      if (!pr || pr.endTick <= pr.startTick) {
+        if (appliedLoopRangeRef.current !== null) {
+          appliedLoopRangeRef.current = null;
+          propsRef.current.onSheetPlaybackRangeSelected?.(null);
+        }
+        return;
+      }
       const applied = appliedLoopRangeRef.current;
       if (applied && applied.startTick === pr.startTick && applied.endTick === pr.endTick) {
         return;
@@ -514,15 +622,26 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
 
     const handleSurfaceMouseDown = (event: MouseEvent) => {
       if (isDisposed || event.button !== 0) return;
-      const surface = container.querySelector('.at-surface') as HTMLElement | null;
+      const surface = getCachedSurface(container);
       if (!surface) return;
-      if (event.target instanceof Node && !surface.contains(event.target)) return;
+      if (event.target instanceof Node && !surface.contains(event.target)) {
+        if (loopStateRef.current.range !== null) {
+          propsRef.current.onSheetPlaybackRangeSelected?.(null);
+        }
+        return;
+      }
 
+      isPointerDownOnSurfaceRef.current = true;
       const surfaceRect = surface.getBoundingClientRect();
       const relX = event.clientX - surfaceRect.left;
       const relY = event.clientY - surfaceRect.top;
       const hit = resolvePointerToTabCell(api.renderer.boundsLookup, relX, relY);
-      if (!hit) return;
+      if (!hit) {
+        if (loopStateRef.current.range !== null) {
+          propsRef.current.onSheetPlaybackRangeSelected?.(null);
+        }
+        return;
+      }
 
       if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
         document.activeElement.blur();
@@ -535,7 +654,37 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       }
     };
 
+    const handleScrollBackdropMouseDown = (event: MouseEvent) => {
+      if (isDisposed || event.button !== 0 || !scrollElement) return;
+      if (event.target !== scrollElement) return;
+      // Ignore scrollbar clicks on the scroll container
+      if (event.offsetX >= scrollElement.clientWidth || event.offsetY >= scrollElement.clientHeight) {
+        return;
+      }
+      if (loopStateRef.current.range !== null) {
+        propsRef.current.onSheetPlaybackRangeSelected?.(null);
+      }
+    };
+
+    const handleWindowMouseUp = () => {
+      if (!isPointerDownOnSurfaceRef.current) return;
+      isPointerDownOnSurfaceRef.current = false;
+      if (isDisposed) return;
+      const { isLooping, range } = loopStateRef.current;
+      if (isLooping && range && range.endTick > range.startTick) {
+        window.requestAnimationFrame(() => {
+          if (isDisposed || isPointerDownOnSurfaceRef.current) return;
+          const current = loopStateRef.current;
+          if (current.isLooping && current.range && current.range.endTick > current.range.startTick) {
+            syncSheetLoopHighlight(api, current.range);
+          }
+        });
+      }
+    };
+
     container.addEventListener('mousedown', handleSurfaceMouseDown);
+    scrollElement?.addEventListener('mousedown', handleScrollBackdropMouseDown);
+    window.addEventListener('mouseup', handleWindowMouseUp);
 
     api.beatMouseDown.on((beat) => {
       if (isDisposed || propsRef.current.onTabCellSelect) return;
@@ -545,7 +694,16 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     api.postRenderFinished.on(() => {
       if (isDisposed) return;
 
+      surfaceRef.current = container.querySelector('.at-surface') as HTMLElement | null;
+      lastScrolledMasterBarRef.current = null;
       updateTabCursorOverlay.current();
+
+      if (!isPointerDownOnSurfaceRef.current) {
+        const { isLooping, range } = loopStateRef.current;
+        if (isLooping && range && range.endTick > range.startTick) {
+          syncSheetLoopHighlight(api, range);
+        }
+      }
 
       if (!pendingPostRenderScrollRef.current) return;
 
@@ -574,11 +732,31 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
 
     return () => {
       isDisposed = true;
+      isPointerDownOnSurfaceRef.current = false;
       container.removeEventListener('mousedown', handleSurfaceMouseDown);
+      scrollElement?.removeEventListener('mousedown', handleScrollBackdropMouseDown);
+      window.removeEventListener('mouseup', handleWindowMouseUp);
+      if (idleWarmupId !== null) {
+        if (typeof window.cancelIdleCallback === 'function') {
+          window.cancelIdleCallback(idleWarmupId);
+        } else {
+          window.clearTimeout(idleWarmupId);
+        }
+        idleWarmupId = null;
+      }
+      if (midiReloadTimerRef.current !== null) {
+        window.clearTimeout(midiReloadTimerRef.current);
+        midiReloadTimerRef.current = null;
+      }
       if (seekScrollTimerRef.current !== null) {
         window.clearTimeout(seekScrollTimerRef.current);
         seekScrollTimerRef.current = null;
       }
+      surfaceRef.current = null;
+      lastScrolledMasterBarRef.current = null;
+      playerReadyRef.current = false;
+      soundFontRequestedRef.current = false;
+      soundFontLoadedRequestedRef.current = false;
       pendingSeekScrollTickRef.current = null;
       pendingPostRenderScrollRef.current = false;
       pendingRestoreTickRef.current = null;
@@ -590,24 +768,35 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       api.destroy();
       apiRef.current = null;
     };
-  }, []);
+  }, [ensureSoundFontLoaded, getCachedSurface, syncSheetLoopHighlight]);
 
   useImperativeHandle(ref, () => ({
     loadScore: (data: unknown, trackIndices?: number[]) => {
+      if (midiReloadTimerRef.current !== null) {
+        window.clearTimeout(midiReloadTimerRef.current);
+        midiReloadTimerRef.current = null;
+      }
+      lastScrolledMasterBarRef.current = null;
       pendingPostRenderScrollRef.current = false;
       pendingRestoreTickRef.current = null;
       pendingResumePlaybackRef.current = false;
       appliedLoopRangeRef.current = null;
       appliedIsLoopingRef.current = false;
+      ensureSoundFontLoaded();
       apiRef.current?.load(data, trackIndices);
     },
     clearScore: () => {
       const api = apiRef.current;
       if (!api) return;
+      if (midiReloadTimerRef.current !== null) {
+        window.clearTimeout(midiReloadTimerRef.current);
+        midiReloadTimerRef.current = null;
+      }
       if (seekScrollTimerRef.current !== null) {
         window.clearTimeout(seekScrollTimerRef.current);
         seekScrollTimerRef.current = null;
       }
+      lastScrolledMasterBarRef.current = null;
       pendingSeekScrollTickRef.current = null;
       pendingPostRenderScrollRef.current = false;
       pendingRestoreTickRef.current = null;
@@ -622,7 +811,15 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       api.tickPosition = 0;
     },
     playPause: () => {
-      apiRef.current?.playPause();
+      const api = apiRef.current;
+      if (!api) return;
+      ensureSoundFontLoaded();
+      if (midiReloadTimerRef.current !== null) {
+        const isCurrentlyPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
+        executeMidiReload(pendingMidiPreserveTickRef.current, !isCurrentlyPlaying);
+        return;
+      }
+      api.playPause();
     },
     stop: () => {
       apiRef.current?.stop();
@@ -747,6 +944,9 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
           pr.startTick = desiredRange.startTick;
           pr.endTick = desiredRange.endTick;
           api.playbackRange = pr;
+          if (!isPointerDownOnSurfaceRef.current) {
+            syncSheetLoopHighlight(api, desiredRange);
+          }
         } else {
           api.playbackRange = null;
           api.clearPlaybackRangeHighlight();
@@ -774,6 +974,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
 
       const shouldScroll = options?.scrollToCursor !== false;
       const waitForRender = shouldScroll && Boolean(options?.waitForRender);
+      lastScrolledMasterBarRef.current = null;
       pendingSeekScrollTickRef.current = shouldScroll ? tick : null;
       pendingPostRenderScrollRef.current = waitForRender;
       suppressCursorScrollUntilRef.current = shouldScroll ? 0 : performance.now() + 250;
@@ -789,19 +990,30 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
         }, 120);
       }
     },
-    reloadMidi: (preserveTick = true) => {
+    reloadMidi: (preserveTick = true, immediate = false) => {
       const api = apiRef.current;
       if (!api?.score) return;
 
-      barStartTicksRef.current = computeBarTiming(api.score).barStartTicks;
-      const wasPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
-      if (preserveTick) {
-        pendingRestoreTickRef.current = api.tickPosition;
+      const isPlaying = api.playerState === alphaTab.synth.PlayerState.Playing;
+      if (immediate || isPlaying) {
+        executeMidiReload(preserveTick, false);
+        return;
       }
-      pendingResumePlaybackRef.current = wasPlaying;
-      api.loadMidiForScore();
+
+      pendingMidiPreserveTickRef.current = preserveTick;
+      if (midiReloadTimerRef.current !== null) {
+        window.clearTimeout(midiReloadTimerRef.current);
+      }
+      midiReloadTimerRef.current = window.setTimeout(() => {
+        midiReloadTimerRef.current = null;
+        executeMidiReload(pendingMidiPreserveTickRef.current, false);
+      }, 220);
     },
-    refreshBarTiming: () => {
+    refreshBarTiming: (nextBarStartTicks?: number[]) => {
+      if (nextBarStartTicks) {
+        barStartTicksRef.current = nextBarStartTicks;
+        return;
+      }
       const api = apiRef.current;
       if (api?.score) {
         barStartTicksRef.current = computeBarTiming(api.score).barStartTicks;
@@ -810,7 +1022,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     get api() {
       return apiRef.current;
     }
-  }), []);
+  }), [ensureSoundFontLoaded, executeMidiReload, syncSheetLoopHighlight]);
 
   return (
     <div className="at-container">

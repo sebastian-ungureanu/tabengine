@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, type ButtonHTMLAttributes, type MouseEventHandler, type ReactNode } from 'react';
+import { createContext, memo, useContext, useId, type ButtonHTMLAttributes, type MouseEventHandler, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 const SUPPORTS_INTEREST_TOOLTIPS =
@@ -42,7 +42,7 @@ export interface ToolbarButtonProps extends Omit<ButtonHTMLAttributes<HTMLButton
   isDisabled?: boolean;
 }
 
-export function ToolbarButton({
+export const ToolbarButton = memo(function ToolbarButton({
   tooltip,
   isDisabled = false,
   onClick,
@@ -106,4 +106,4 @@ export function ToolbarButton({
       )}
     </>
   );
-}
+});
