@@ -91,9 +91,23 @@ import {
   type SerializedScoreSnapshot
 } from './utils/scoreHistory';
 import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick, getTracksInOrder, type ScoreBarTiming } from './utils/scoreUtils';
+import { getSelectedNoteColor, type ScoreLayoutMode, type ScoreSurfaceMode } from './utils/scoreStyling';
+import {
+  clearPersistedSession,
+  deletePersistedSong,
+  isLazyPersistedJsonSource,
+  loadPersistedSession,
+  loadUserPreferences,
+  savePersistedSessionMeta,
+  savePersistedSongAndMeta,
+  saveUserPreferences,
+  type PersistedPlaylistSongRecord,
+  type PersistedSongPayload,
+  type PersistedSongViewState
+} from './utils/sessionStorage';
 import './App.css';
 
-type IconName = 'skip-back' | 'rewind' | 'play' | 'pause' | 'fast-forward' | 'stop' | 'minus' | 'plus' | 'arrow-up' | 'arrow-down' | 'metronome' | 'count-in' | 'reset' | 'song-prev' | 'song-next' | 'trash' | 'moon' | 'sun' | 'fullscreen' | 'fullscreen-exit' | 'undo' | 'redo' | 'loop' | 'fretboard' | 'keyboard' | 'save' | 'file-plus' | 'tuner' | 'more' | 'tracks' | 'sliders' | 'timeline' | 'playlist' | 'close' | 'arrow-left' | 'chevron-down';
+type IconName = 'skip-back' | 'rewind' | 'play' | 'pause' | 'fast-forward' | 'stop' | 'minus' | 'plus' | 'arrow-up' | 'arrow-down' | 'metronome' | 'count-in' | 'reset' | 'song-prev' | 'song-next' | 'trash' | 'moon' | 'sun' | 'fullscreen' | 'fullscreen-exit' | 'undo' | 'redo' | 'loop' | 'fretboard' | 'keyboard' | 'save' | 'file-plus' | 'tuner' | 'more' | 'tracks' | 'sliders' | 'timeline' | 'playlist' | 'close' | 'arrow-left' | 'chevron-down' | 'layout-horizontal';
 type ThemeMode = 'dark' | 'light';
 
 interface TrackLyrics {
@@ -238,7 +252,6 @@ const HAMMER_PULL_LOOKUP_BAR_OFFSET = 3;
 const MIN_FRET = 0;
 const MAX_FRET = 24;
 const FRET_MULTI_DIGIT_WINDOW_MS = 900;
-const SELECTED_NOTE_COLOR = new alphaTab.model.Color(124, 58, 237, 255);
 const SELECTED_NOTE_SUB_ELEMENTS: alphaTab.model.NoteSubElement[] = [
   alphaTab.model.NoteSubElement.GuitarTabFretNumber,
   alphaTab.model.NoteSubElement.GuitarTabEffects,
@@ -270,7 +283,10 @@ const DURATION_OPTIONS: Array<{
   { duration: alphaTab.model.Duration.SixtyFourth, label: '1/64', title: 'Sixty-fourth (1/64)' }
 ];
 
-const createSelectedNoteStyle = (baseStyle: alphaTab.model.NoteStyle | undefined): alphaTab.model.NoteStyle => {
+const createSelectedNoteStyle = (
+  baseStyle: alphaTab.model.NoteStyle | undefined,
+  selectedColor: alphaTab.model.Color
+): alphaTab.model.NoteStyle => {
   const style = new alphaTab.model.NoteStyle();
   if (baseStyle) {
     style.noteHead = baseStyle.noteHead;
@@ -280,12 +296,15 @@ const createSelectedNoteStyle = (baseStyle: alphaTab.model.NoteStyle | undefined
     });
   }
   for (const element of SELECTED_NOTE_SUB_ELEMENTS) {
-    style.colors.set(element, SELECTED_NOTE_COLOR);
+    style.colors.set(element, selectedColor);
   }
   return style;
 };
 
-const createSelectedBeatRestStyle = (baseStyle: alphaTab.model.BeatStyle | undefined): alphaTab.model.BeatStyle => {
+const createSelectedBeatRestStyle = (
+  baseStyle: alphaTab.model.BeatStyle | undefined,
+  selectedColor: alphaTab.model.Color
+): alphaTab.model.BeatStyle => {
   const style = new alphaTab.model.BeatStyle();
   if (baseStyle) {
     baseStyle.colors.forEach((color, key) => {
@@ -293,7 +312,7 @@ const createSelectedBeatRestStyle = (baseStyle: alphaTab.model.BeatStyle | undef
     });
   }
   for (const element of SELECTED_BEAT_REST_SUB_ELEMENTS) {
-    style.colors.set(element, SELECTED_NOTE_COLOR);
+    style.colors.set(element, selectedColor);
   }
   return style;
 };
@@ -402,7 +421,9 @@ const clampStaffNotesToStringCount = (staff: alphaTab.model.Staff, stringCount: 
 };
 
 const cloneScoreSource = (source: unknown) => {
-  return source instanceof ArrayBuffer ? source.slice(0) : source;
+  if (source instanceof ArrayBuffer) return source.slice(0);
+  if (source instanceof Uint8Array) return source.slice(0);
+  return source;
 };
 
 const balanceToPan = (balance: number) => Math.max(MIN_PAN, Math.min(MAX_PAN, Math.round(balance) - PAN_CENTER_BALANCE));
@@ -720,6 +741,16 @@ const Icon = memo(({ name }: { name: IconName }) => {
       return (
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="m6 9 6 6 6-6" />
+        </svg>
+      );
+    case 'layout-horizontal':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2.5" y="6" width="19" height="12" rx="2" />
+          <path d="M9 6v12" />
+          <path d="M15 6v12" />
+          <path d="M5 10h14" />
+          <path d="M5 14h14" />
         </svg>
       );
   }
@@ -1179,6 +1210,7 @@ const formatSongPreview = (song: PlaylistSong | null) => {
 };
 
 function App() {
+  const [initialPrefs] = useState(loadUserPreferences);
   const appContainerRef = useRef<HTMLDivElement>(null);
   const appMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
@@ -1218,6 +1250,11 @@ function App() {
     serializedScore: SerializedScoreSnapshot;
   } | null>(null);
   const baselineIdleTimerRef = useRef<{ id: number; kind: 'idle' | 'timeout' } | null>(null);
+  const autosaveTimerRef = useRef<{ id: number; kind: 'idle' | 'timeout' } | null>(null);
+  const hasPendingAutosaveRef = useRef(false);
+  const isSessionReadyRef = useRef(false);
+  const isHydratingActiveSongRef = useRef(false);
+  const songViewStateMapRef = useRef<Map<string, PersistedSongViewState>>(new Map());
   const clipboardRef = useRef<ScoreClipboardData | null>(null);
   const currentTimeSpanRef = useRef<HTMLSpanElement>(null);
   const endTimeSpanRef = useRef<HTMLSpanElement>(null);
@@ -1230,12 +1267,16 @@ function App() {
   const [isAppMenuOpen, setIsAppMenuOpen] = useState(false);
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const [activeDrawer, setActiveDrawer] = useState<'none' | 'left' | 'right'>('none');
+  const [drawerTransitionsEnabled, setDrawerTransitionsEnabled] = useState(false);
   const [isTimelineCollapsed, setIsTimelineCollapsed] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.innerWidth <= 720 || (window.innerHeight <= 520 && window.innerWidth <= 1024);
   });
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [themeMode, setThemeMode] = useState<ThemeMode>('dark');
+  const [themeMode, setThemeMode] = useState<ThemeMode>(initialPrefs.themeMode);
+  const [scoreSurfaceMode, setScoreSurfaceMode] = useState<ScoreSurfaceMode>(initialPrefs.scoreSurfaceMode);
+  const scoreSurfaceModeRef = useRef<ScoreSurfaceMode>(initialPrefs.scoreSurfaceMode);
+  const [scoreLayoutMode, setScoreLayoutMode] = useState<ScoreLayoutMode>(initialPrefs.scoreLayoutMode);
   const [leftPanelTab, setLeftPanelTab] = useState<'tabs' | 'chords' | 'lyrics'>('tabs');
   const [rightPanelTab, setRightPanelTab] = useState<'song' | 'playlist'>('song');
 
@@ -1247,7 +1288,7 @@ function App() {
     stringCount: number;
   } | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(initialPrefs.zoom);
   const selectedNoteRef = useRef<alphaTab.model.Note | null>(null);
   const selectedBeatRef = useRef<alphaTab.model.Beat | null>(null);
   const styledSelectedNoteRef = useRef<{
@@ -1275,14 +1316,14 @@ function App() {
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [isMetronomeEnabled, setIsMetronomeEnabled] = useState(false);
   const [isCountInEnabled, setIsCountInEnabled] = useState(false);
-  const [timelineMode, setTimelineMode] = useState<TimelineMode>('bars');
-  const [snapToBarStart, setSnapToBarStart] = useState(false);
-  const [selectionMode, setSelectionMode] = useState<SelectionMode>('single');
+  const [timelineMode, setTimelineMode] = useState<TimelineMode>(initialPrefs.timelineMode);
+  const [snapToBarStart, setSnapToBarStart] = useState(initialPrefs.snapToBarStart);
+  const [selectionMode, setSelectionMode] = useState<SelectionMode>(initialPrefs.selectionMode);
   const [trackSettings, setTrackSettings] = useState<Record<number, TrackSettings>>({});
-  const [showStandardNotation, setShowStandardNotation] = useState(true);
-  const [showTablature, setShowTablature] = useState(true);
-  const [showTabNoteDurations, setShowTabNoteDurations] = useState(false);
-  const [defaultTrackType, setDefaultTrackType] = useState<DefaultTrackType>('guitar');
+  const [showStandardNotation, setShowStandardNotation] = useState(initialPrefs.showStandardNotation);
+  const [showTablature, setShowTablature] = useState(initialPrefs.showTablature);
+  const [showTabNoteDurations, setShowTabNoteDurations] = useState(initialPrefs.showTabNoteDurations);
+  const [defaultTrackType, setDefaultTrackType] = useState<DefaultTrackType>(initialPrefs.defaultTrackType);
   const [playlist, setPlaylist] = useState<PlaylistSong[]>([]);
   const [albumArtByKey, setAlbumArtByKey] = useState<Record<string, AlbumArtResult | null>>({});
   const [failedArtUrls, setFailedArtUrls] = useState<Record<string, true>>({});
@@ -1308,6 +1349,7 @@ function App() {
   const [isTunerDialogOpen, setIsTunerDialogOpen] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [lastAutosavedAt, setLastAutosavedAt] = useState<number | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [isFileDragActive, setIsFileDragActive] = useState(false);
@@ -1319,9 +1361,9 @@ function App() {
   const [clipboard, setClipboard] = useState<ScoreClipboardData | null>(null);
   const [isLoopEnabled, setIsLoopEnabled] = useState(false);
   const [loopBarRange, setLoopBarRange] = useState<{ startBar: number; endBar: number } | null>(null);
-  const [masterVolumePercent, setMasterVolumePercent] = useState(100);
+  const [masterVolumePercent, setMasterVolumePercent] = useState(initialPrefs.masterVolumePercent);
   const [globalTransposeSemitones, setGlobalTransposeSemitones] = useState(0);
-  const [showFretboard, setShowFretboard] = useState(false);
+  const [showFretboard, setShowFretboard] = useState(initialPrefs.showFretboard);
   const [visualizerModeOverride, setVisualizerModeOverride] = useState<{
     trackIndex: number | null;
     mode: VisualizerMode;
@@ -1549,8 +1591,50 @@ function App() {
         }
         baselineIdleTimerRef.current = null;
       }
+      if (autosaveTimerRef.current !== null) {
+        if (autosaveTimerRef.current.kind === 'idle' && typeof window.cancelIdleCallback === 'function') {
+          window.cancelIdleCallback(autosaveTimerRef.current.id);
+        } else {
+          window.clearTimeout(autosaveTimerRef.current.id);
+        }
+        autosaveTimerRef.current = null;
+      }
     };
   }, []);
+
+  // Persist user preferences in localStorage
+  useEffect(() => {
+    saveUserPreferences({
+      version: 1,
+      themeMode,
+      scoreSurfaceMode,
+      scoreLayoutMode,
+      showStandardNotation,
+      showTablature,
+      showTabNoteDurations,
+      showFretboard,
+      defaultTrackType,
+      timelineMode,
+      snapToBarStart,
+      selectionMode,
+      masterVolumePercent,
+      zoom
+    });
+  }, [
+    themeMode,
+    scoreSurfaceMode,
+    scoreLayoutMode,
+    showStandardNotation,
+    showTablature,
+    showTabNoteDurations,
+    showFretboard,
+    defaultTrackType,
+    timelineMode,
+    snapToBarStart,
+    selectionMode,
+    masterVolumePercent,
+    zoom
+  ]);
 
   useEffect(() => {
     if (!isAppMenuOpen) return;
@@ -1618,11 +1702,25 @@ function App() {
   }, [activeDrawer, isNewSongDialogOpen, isTunerDialogOpen]);
 
   useEffect(() => {
+    const getTier = (width: number) => {
+      if (width > 1180) return 'desktop';
+      if (width > 1024) return 'compact';
+      if (width > 720) return 'tablet';
+      return 'phone';
+    };
+
+    let lastTier = getTier(window.innerWidth);
     const syncDrawerToViewport = () => {
-      const width = window.innerWidth;
-      if (width > 1180) {
+      const nextTier = getTier(window.innerWidth);
+      if (nextTier !== lastTier) {
+        lastTier = nextTier;
+        setDrawerTransitionsEnabled(false);
         setActiveDrawer('none');
-      } else if (width > 1024) {
+        setIsMoreMenuOpen(false);
+      } else if (nextTier === 'desktop') {
+        setDrawerTransitionsEnabled(false);
+        setActiveDrawer('none');
+      } else if (nextTier === 'compact') {
         setActiveDrawer(current => current === 'left' ? 'none' : current);
       }
     };
@@ -1701,12 +1799,14 @@ function App() {
       styledSelectedBeatRef.current = null;
     }
 
+    const selectedColor = getSelectedNoteColor(scoreSurfaceModeRef.current);
+
     if (nextNote && styledSelectedNoteRef.current?.note !== nextNote) {
       styledSelectedNoteRef.current = {
         note: nextNote,
         previousStyle: nextNote.style
       };
-      nextNote.style = createSelectedNoteStyle(nextNote.style);
+      nextNote.style = createSelectedNoteStyle(nextNote.style, selectedColor);
       recordChangedBarForBeat(nextNote.beat);
     }
 
@@ -1715,7 +1815,7 @@ function App() {
         beat: targetRestBeat,
         previousStyle: targetRestBeat.style
       };
-      targetRestBeat.style = createSelectedBeatRestStyle(targetRestBeat.style);
+      targetRestBeat.style = createSelectedBeatRestStyle(targetRestBeat.style, selectedColor);
       recordChangedBarForBeat(targetRestBeat);
     }
 
@@ -1724,6 +1824,32 @@ function App() {
     }
 
     return firstChangedBar;
+  }, []);
+
+  const applyScoreSurfaceMode = useCallback((nextMode: ScoreSurfaceMode) => {
+    if (scoreSurfaceModeRef.current === nextMode) return;
+    scoreSurfaceModeRef.current = nextMode;
+    setScoreSurfaceMode(nextMode);
+
+    const selectedColor = getSelectedNoteColor(nextMode);
+    if (styledSelectedNoteRef.current) {
+      styledSelectedNoteRef.current.note.style = createSelectedNoteStyle(
+        styledSelectedNoteRef.current.previousStyle,
+        selectedColor
+      );
+    }
+    if (styledSelectedBeatRef.current) {
+      styledSelectedBeatRef.current.beat.style = createSelectedBeatRestStyle(
+        styledSelectedBeatRef.current.previousStyle,
+        selectedColor
+      );
+    }
+
+    editorRef.current?.setScoreTheme(nextMode, true);
+  }, []);
+
+  const applyScoreLayoutMode = useCallback((nextMode: ScoreLayoutMode) => {
+    setScoreLayoutMode(prev => (prev === nextMode ? prev : nextMode));
   }, []);
 
   const setSelectedNote = useCallback((
@@ -1995,6 +2121,58 @@ function App() {
     });
   }, []);
 
+  const cancelScheduledAutosave = useCallback(() => {
+    const scheduled = autosaveTimerRef.current;
+    if (!scheduled) return;
+    if (scheduled.kind === 'idle' && typeof window.cancelIdleCallback === 'function') {
+      window.cancelIdleCallback(scheduled.id);
+    } else {
+      window.clearTimeout(scheduled.id);
+    }
+    autosaveTimerRef.current = null;
+  }, []);
+
+  const persistenceStateRef = useRef({
+    score,
+    activePlaylistId,
+    playlist,
+    hasUnsavedChanges,
+    savedMetadata,
+    trackOrder,
+    activeTracks,
+    focusedTrackIndex,
+    trackSettings
+  });
+
+  useLayoutEffect(() => {
+    persistenceStateRef.current = {
+      score,
+      activePlaylistId,
+      playlist,
+      hasUnsavedChanges,
+      savedMetadata,
+      trackOrder,
+      activeTracks,
+      focusedTrackIndex,
+      trackSettings
+    };
+  });
+
+  // Keep per-song view state cached in memory so switching playlist tracks remembers mixer/active tracks
+  useEffect(() => {
+    if (!score || !activePlaylistId || trackOrder.length === 0) return;
+    const clonedSettings: Record<number, TrackSettings> = {};
+    for (const [k, v] of Object.entries(trackSettings)) {
+      clonedSettings[Number(k)] = { ...v };
+    }
+    songViewStateMapRef.current.set(activePlaylistId, {
+      trackOrder: [...trackOrder],
+      activeTracks: [...activeTracks],
+      focusedTrackIndex,
+      trackSettings: clonedSettings
+    });
+  }, [score, activePlaylistId, trackOrder, activeTracks, focusedTrackIndex, trackSettings]);
+
   const cancelScheduledBaselineCapture = useCallback(() => {
     const scheduled = baselineIdleTimerRef.current;
     if (!scheduled) return;
@@ -2028,6 +2206,153 @@ function App() {
       }
     };
   }, []);
+
+  const persistActiveSongSnapshot = useCallback(() => {
+    cancelScheduledAutosave();
+    hasPendingAutosaveRef.current = false;
+
+    const {
+      score: curScore,
+      activePlaylistId: curActiveId,
+      playlist: curPlaylist,
+      hasUnsavedChanges: curDirty,
+      savedMetadata: curMetadata,
+      trackOrder: curTrackOrder,
+      activeTracks: curActiveTracks,
+      focusedTrackIndex: curFocusedTrackIndex,
+      trackSettings: curTrackSettings
+    } = persistenceStateRef.current;
+
+    if (!curScore || !curActiveId) return;
+    const activeSong = curPlaylist.find(item => item.id === curActiveId);
+    if (!activeSong) return;
+
+    const isDirty = Boolean(curDirty || activeSong.isDirty);
+    let payload: PersistedSongPayload;
+
+    if (!isDirty && activeSong.source instanceof ArrayBuffer) {
+      payload = { kind: 'binary', buffer: activeSong.source.slice(0) };
+    } else if (!isDirty && activeSong.source instanceof Uint8Array) {
+      payload = {
+        kind: 'binary',
+        buffer: activeSong.source.buffer.slice(
+          activeSong.source.byteOffset,
+          activeSong.source.byteOffset + activeSong.source.byteLength
+        ) as ArrayBuffer
+      };
+    } else {
+      const restoreStyles = temporarilyStripSelectionStyles();
+      let json: string;
+      try {
+        json = alphaTab.model.JsonConverter.scoreToJson(curScore);
+      } catch {
+        return;
+      } finally {
+        restoreStyles();
+      }
+      payload = { kind: 'json', json };
+    }
+
+    const clonedSettings: Record<number, TrackSettings> = {};
+    for (const [k, v] of Object.entries(curTrackSettings)) {
+      clonedSettings[Number(k)] = { ...v };
+    }
+    const viewState: PersistedSongViewState = {
+      trackOrder: [...curTrackOrder],
+      activeTracks: [...curActiveTracks],
+      focusedTrackIndex: curFocusedTrackIndex,
+      trackSettings: clonedSettings
+    };
+
+    const now = Date.now();
+    const record: PersistedPlaylistSongRecord = {
+      id: activeSong.id,
+      title: curMetadata.title || activeSong.title,
+      artist: curMetadata.artist || activeSong.artist || 'Unknown Artist',
+      album: curMetadata.album ?? activeSong.album ?? '',
+      trackCount: curScore.tracks.length,
+      loadedAt: activeSong.loadedAt,
+      isDirty,
+      fileName: activeSong.fileName,
+      payload,
+      viewState,
+      updatedAt: now
+    };
+
+    const playlistIds = curPlaylist.some(item => item.id === curActiveId)
+      ? curPlaylist.map(item => item.id)
+      : [...curPlaylist.map(item => item.id), curActiveId];
+
+    setLastAutosavedAt(now);
+    void savePersistedSongAndMeta(record, {
+      playlistIds,
+      activePlaylistId: curActiveId,
+      updatedAt: now
+    });
+  }, [cancelScheduledAutosave, temporarilyStripSelectionStyles]);
+
+  const flushPendingSessionAutosave = useCallback(() => {
+    if (!hasPendingAutosaveRef.current) return;
+    persistActiveSongSnapshot();
+  }, [persistActiveSongSnapshot]);
+
+  // Debounced idle autosave whenever active score, dirty state, metadata, playlist, or mixer state changes
+  useEffect(() => {
+    if (!isSessionReadyRef.current || isHydratingActiveSongRef.current) return;
+    if (!score || !activePlaylistId) return;
+
+    cancelScheduledAutosave();
+    hasPendingAutosaveRef.current = true;
+
+    const timeoutId = window.setTimeout(() => {
+      if (typeof window.requestIdleCallback === 'function') {
+        const idleId = window.requestIdleCallback(
+          () => {
+            autosaveTimerRef.current = null;
+            persistActiveSongSnapshot();
+          },
+          { timeout: 800 }
+        );
+        autosaveTimerRef.current = { id: idleId, kind: 'idle' };
+      } else {
+        autosaveTimerRef.current = null;
+        persistActiveSongSnapshot();
+      }
+    }, 700);
+    autosaveTimerRef.current = { id: timeoutId, kind: 'timeout' };
+  }, [
+    score,
+    activePlaylistId,
+    playlist,
+    hasUnsavedChanges,
+    scoreEditRevision,
+    trackNameRevision,
+    savedMetadata,
+    trackOrder,
+    activeTracks,
+    focusedTrackIndex,
+    trackSettings,
+    cancelScheduledAutosave,
+    persistActiveSongSnapshot
+  ]);
+
+  // Flush any pending debounced autosave immediately when the tab hides or unloads
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingSessionAutosave();
+      }
+    };
+    const handlePageHide = () => {
+      flushPendingSessionAutosave();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [flushPendingSessionAutosave]);
 
   const scheduleIdleBaselineCapture = useCallback(() => {
     cancelScheduledBaselineCapture();
@@ -2198,16 +2523,103 @@ function App() {
       panReloadTimerRef.current = null;
     }
 
+    let resolvedSource: unknown = source;
+    if (isLazyPersistedJsonSource(source)) {
+      resolvedSource = alphaTab.model.JsonConverter.jsonToScore(
+        source.__persistedScoreJson,
+        editorRef.current.api?.settings
+      );
+    }
+
     const id = options?.id || `song-${playlistIdRef.current += 1}`;
     pendingPlaylistLoadRef.current = {
       id,
-      source: cloneScoreSource(source),
+      source: cloneScoreSource(resolvedSource),
       fallbackTitle: options?.fallbackTitle,
       fileName: options?.fileName,
       markDirty: options?.markDirty
     };
-    editorRef.current.loadScore(cloneScoreSource(source));
+    editorRef.current.loadScore(cloneScoreSource(resolvedSource));
   }, []);
+
+  // Hydrate persisted playlist & dirty drafts from IndexedDB on initial startup
+  useEffect(() => {
+    let cancelled = false;
+    void loadPersistedSession().then(restored => {
+      if (cancelled) return;
+      if (
+        restored.songs.length === 0 ||
+        pendingPlaylistLoadRef.current !== null ||
+        stateRef.current.score !== null ||
+        stateRef.current.playlistLength > 0
+      ) {
+        isSessionReadyRef.current = true;
+        return;
+      }
+
+      let maxNumericId = playlistIdRef.current;
+      const hydratedPlaylist: PlaylistSong[] = restored.songs.map(record => {
+        const match = /^song-(\d+)$/.exec(record.id);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (Number.isFinite(num) && num > maxNumericId) {
+            maxNumericId = num;
+          }
+        }
+        if (record.viewState) {
+          songViewStateMapRef.current.set(record.id, record.viewState);
+        }
+        const itemSource: unknown =
+          record.payload.kind === 'binary'
+            ? record.payload.buffer
+            : { __persistedScoreJson: record.payload.json };
+
+        return {
+          id: record.id,
+          title: record.title,
+          artist: record.artist,
+          album: record.album,
+          source: itemSource,
+          trackCount: record.trackCount,
+          loadedAt: record.loadedAt,
+          isDirty: record.isDirty,
+          fileName: record.fileName
+        };
+      });
+
+      playlistIdRef.current = maxNumericId;
+      setPlaylist(hydratedPlaylist);
+      if (restored.updatedAt) {
+        setLastAutosavedAt(restored.updatedAt);
+      }
+
+      const activeSong =
+        hydratedPlaylist.find(song => song.id === restored.activePlaylistId) ??
+        hydratedPlaylist[hydratedPlaylist.length - 1];
+
+      if (!activeSong) {
+        isSessionReadyRef.current = true;
+        return;
+      }
+
+      isHydratingActiveSongRef.current = true;
+      try {
+        loadScoreSource(activeSong.source, {
+          id: activeSong.id,
+          fallbackTitle: activeSong.title,
+          fileName: activeSong.fileName,
+          markDirty: Boolean(activeSong.isDirty)
+        });
+      } catch {
+        isHydratingActiveSongRef.current = false;
+        isSessionReadyRef.current = true;
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadScoreSource]);
 
   const importScoreFile = useCallback(async (file: File) => {
     try {
@@ -2268,6 +2680,8 @@ function App() {
   }, [importScoreFile, showToast]);
 
   const handleEditorError = useCallback((error: unknown) => {
+    isHydratingActiveSongRef.current = false;
+    isSessionReadyRef.current = true;
     const message = error instanceof Error
       ? error.message
       : typeof error === 'string'
@@ -2392,7 +2806,6 @@ function App() {
     editorRef.current?.setPlaybackSpeed(1);
     updateTimeReadoutDom(0, 0);
     setPlaybackTempo(loadedScore.tempo || 100);
-    setTrackOrder(loadedScore.tracks.map(track => track.index));
     setActivePlaylistId(playlistId);
     setPlaylist(prev => {
       const nextSong: PlaylistSong = {
@@ -2420,30 +2833,80 @@ function App() {
     pendingPlaylistLoadRef.current = null;
 
     const defaultTrack = loadedScore.tracks.find(track => isDefaultTrackTypeMatch(track, curDefaultTrackType)) || loadedScore.tracks[0];
-    setActiveTracks(defaultTrack ? [defaultTrack.index] : []);
-    setFocusedTrackIndex(defaultTrack ? defaultTrack.index : null);
+    const savedViewState = songViewStateMapRef.current.get(playlistId);
+    const allTrackIndices = loadedScore.tracks.map(track => track.index);
 
     const initialSettings: Record<number, TrackSettings> = {};
     loadedScore.tracks.forEach(track => {
-      initialSettings[track.index] = {
-        volume: Math.max(0, Math.min(MAX_TRACK_VOLUME, track.playbackInfo.volume)),
-        pan: balanceToPan(track.playbackInfo.balance),
-        mute: track.playbackInfo.isMute,
-        solo: track.playbackInfo.isSolo
-      };
+      const persistedTrackSetting = savedViewState?.trackSettings?.[track.index];
+      if (persistedTrackSetting) {
+        const vol = Math.max(0, Math.min(MAX_TRACK_VOLUME, persistedTrackSetting.volume));
+        const pan = Math.max(MIN_PAN, Math.min(MAX_PAN, persistedTrackSetting.pan));
+        track.playbackInfo.volume = vol;
+        track.playbackInfo.balance = panToBalance(pan);
+        track.playbackInfo.isMute = Boolean(persistedTrackSetting.mute);
+        track.playbackInfo.isSolo = Boolean(persistedTrackSetting.solo);
+        initialSettings[track.index] = {
+          volume: vol,
+          pan,
+          mute: Boolean(persistedTrackSetting.mute),
+          solo: Boolean(persistedTrackSetting.solo)
+        };
+      } else {
+        initialSettings[track.index] = {
+          volume: Math.max(0, Math.min(MAX_TRACK_VOLUME, track.playbackInfo.volume)),
+          pan: balanceToPan(track.playbackInfo.balance),
+          mute: track.playbackInfo.isMute,
+          solo: track.playbackInfo.isSolo
+        };
+      }
     });
+
+    if (savedViewState) {
+      const validOrder = savedViewState.trackOrder.filter(idx => allTrackIndices.includes(idx));
+      for (const idx of allTrackIndices) {
+        if (!validOrder.includes(idx)) validOrder.push(idx);
+      }
+      const validActive = savedViewState.activeTracks.filter(idx => allTrackIndices.includes(idx));
+      const resolvedActive = validActive.length > 0 ? validActive : (defaultTrack ? [defaultTrack.index] : []);
+      const resolvedFocus =
+        savedViewState.focusedTrackIndex !== null && allTrackIndices.includes(savedViewState.focusedTrackIndex)
+          ? savedViewState.focusedTrackIndex
+          : (resolvedActive[0] ?? null);
+
+      setTrackOrder(validOrder);
+      setActiveTracks(resolvedActive);
+      setFocusedTrackIndex(resolvedFocus);
+    } else {
+      setTrackOrder(allTrackIndices);
+      setActiveTracks(defaultTrack ? [defaultTrack.index] : []);
+      setFocusedTrackIndex(defaultTrack ? defaultTrack.index : null);
+    }
+
     setTrackSettings(initialSettings);
     scheduleIdleBaselineCapture();
+    if (isHydratingActiveSongRef.current) {
+      isHydratingActiveSongRef.current = false;
+      isSessionReadyRef.current = true;
+    } else {
+      isSessionReadyRef.current = true;
+    }
   }, [activePlaylistId, cancelScheduledBaselineCapture, scheduleIdleBaselineCapture, selectTabCell, syncHistoryMeta, updateTimeReadoutDom]);
 
   const switchPlaylistSong = (song: PlaylistSong) => {
     if (song.id === activePlaylistId) return;
+    flushPendingSessionAutosave();
     selectTabCell(null, null, null, { render: false });
-    if (score && activePlaylistId && hasUnsavedChanges) {
+    if (score && activePlaylistId) {
       const outgoingId = activePlaylistId;
+      const outgoingDirty = hasUnsavedChanges;
       setPlaylist(prev => prev.map(item => (
         item.id === outgoingId
-          ? { ...item, source: score, isDirty: true }
+          ? {
+              ...item,
+              source: outgoingDirty || !(item.source instanceof ArrayBuffer) ? score : item.source,
+              isDirty: outgoingDirty
+            }
           : item
       )));
     }
@@ -2460,13 +2923,29 @@ function App() {
 
   const deletePlaylistSong = (song: PlaylistSong) => {
     fileHandleMapRef.current.delete(song.id);
+    songViewStateMapRef.current.delete(song.id);
     const songIndex = playlist.findIndex(item => item.id === song.id);
     const nextPlaylist = playlist.filter(item => item.id !== song.id);
     setPlaylist(nextPlaylist);
 
+    const replacementSong =
+      song.id === activePlaylistId
+        ? nextPlaylist[Math.min(songIndex, nextPlaylist.length - 1)] || null
+        : playlist.find(item => item.id === activePlaylistId) || null;
+
+    if (song.id === activePlaylistId && !replacementSong) {
+      cancelScheduledAutosave();
+      hasPendingAutosaveRef.current = false;
+    }
+
+    void deletePersistedSong(song.id, {
+      playlistIds: nextPlaylist.map(item => item.id),
+      activePlaylistId: replacementSong?.id ?? null,
+      updatedAt: Date.now()
+    });
+
     if (song.id !== activePlaylistId) return;
 
-    const replacementSong = nextPlaylist[Math.min(songIndex, nextPlaylist.length - 1)] || null;
     if (replacementSong) {
       selectTabCell(null, null, null, { render: false });
       loadScoreSource(replacementSong.source, {
@@ -2557,9 +3036,66 @@ function App() {
       const next = [...prev];
       const [movedSong] = next.splice(sourceIndex, 1);
       next.splice(targetIndex, 0, movedSong);
+      void savePersistedSessionMeta({
+        playlistIds: next.map(item => item.id),
+        activePlaylistId,
+        updatedAt: Date.now()
+      });
       return next;
     });
     clearPlaylistDragState();
+  };
+
+  const clearSavedSessionAndPlaylist = () => {
+    cancelScheduledAutosave();
+    hasPendingAutosaveRef.current = false;
+    fileHandleMapRef.current.clear();
+    songViewStateMapRef.current.clear();
+    if (panReloadTimerRef.current !== null) {
+      window.clearTimeout(panReloadTimerRef.current);
+      panReloadTimerRef.current = null;
+    }
+    if (metadataNoticeTimerRef.current !== null) {
+      window.clearTimeout(metadataNoticeTimerRef.current);
+      metadataNoticeTimerRef.current = null;
+    }
+    editorRef.current?.clearScore();
+    pendingPlaylistLoadRef.current = null;
+    lastRenderedRef.current = null;
+    currentTickRef.current = 0;
+    selectTabCell(null, null, null, { render: false });
+    setPlaylist([]);
+    setScore(null);
+    setSavedMetadata(EMPTY_SCORE_METADATA);
+    setMetadataDraft(EMPTY_SCORE_METADATA);
+    setMetadataSaveNotice('');
+    setActivePlaylistId(null);
+    setActiveTracks([]);
+    setFocusedTrackIndex(null);
+    setTrackOrder([]);
+    setTrackSettings({});
+    setIsPlaying(false);
+    setPlaybackSpeed(1);
+    setTempoDraft(null);
+    updateTimeReadoutDom(0, 0);
+    setPlaybackTempo(0);
+    cancelScheduledBaselineCapture();
+    cachedBaselineRef.current = null;
+    undoStackRef.current = [];
+    redoStackRef.current = [];
+    savedUndoDepthRef.current = 0;
+    setHasUnsavedChanges(false);
+    setLastSavedAt(null);
+    setLastAutosavedAt(null);
+    setExportNotice(null);
+    syncHistoryMeta();
+    setLoopBarRange(null);
+    setIsLoopEnabled(false);
+    setCurrentBarIndex(0);
+    fretboardRef.current?.clearPlaybackBeats();
+    keyboardRef.current?.clearPlaybackBeats();
+    void clearPersistedSession();
+    showToast('Cleared playlist and saved browser session', 'info', 2800);
   };
 
   const getFileTempoAtTick = useCallback((tick: number) => {
@@ -3312,9 +3848,13 @@ function App() {
         setHasUnsavedChanges(false);
         setLastSavedAt(Date.now());
         if (activePlaylistId) {
+          const savedBuffer = gpBytes.buffer.slice(
+            gpBytes.byteOffset,
+            gpBytes.byteOffset + gpBytes.byteLength
+          ) as ArrayBuffer;
           setPlaylist(prev => prev.map(item => (
             item.id === activePlaylistId
-              ? { ...item, isDirty: false, fileName: result.fileName }
+              ? { ...item, source: savedBuffer, isDirty: false, fileName: result.fileName }
               : item
           )));
         }
@@ -5086,6 +5626,7 @@ function App() {
   ) => {
     setIsAppMenuOpen(false);
     setIsMoreMenuOpen(false);
+    setDrawerTransitionsEnabled(true);
     if (options?.leftTab) {
       setLeftPanelTab(options.leftTab);
     }
@@ -5149,7 +5690,7 @@ function App() {
             <ToolbarButton
               className={`icon-button menu-button ${isAppMenuOpen ? 'active' : ''}`}
               aria-label="Application menu"
-              tooltip="Application menu"
+              tooltip={isAppMenuOpen ? '' : 'Application menu'}
               aria-expanded={isAppMenuOpen}
               onClick={() => setIsAppMenuOpen(open => !open)}
             >
@@ -5554,7 +6095,7 @@ function App() {
               <ToolbarButton
                 className={`icon-button more-menu-trigger ${isMoreMenuOpen ? 'active' : ''}`}
                 aria-label="More actions and view tools"
-                tooltip="More tools & actions"
+                tooltip={isMoreMenuOpen ? '' : 'More tools & actions'}
                 aria-expanded={isMoreMenuOpen}
                 onClick={() => setIsMoreMenuOpen(open => !open)}
               >
@@ -5689,6 +6230,18 @@ function App() {
                       <button
                         type="button"
                         role="menuitem"
+                        className={scoreLayoutMode === 'horizontal' ? 'active' : ''}
+                        onClick={() => {
+                          applyScoreLayoutMode(scoreLayoutMode === 'horizontal' ? 'page' : 'horizontal');
+                          setIsMoreMenuOpen(false);
+                        }}
+                      >
+                        <Icon name="layout-horizontal" />
+                        <span>{scoreLayoutMode === 'horizontal' ? 'Strip: On' : 'Horizontal'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
                         className={showFretboard ? 'active' : ''}
                         onClick={() => {
                           handleToggleFretboard();
@@ -5793,6 +6346,7 @@ function App() {
               songTitle={songTitle}
               hasUnsavedChanges={hasUnsavedChanges}
               lastSavedAt={lastSavedAt}
+              lastAutosavedAt={lastAutosavedAt}
               exportNotice={exportNotice}
               isSaving={isSaving}
               onSaveGp={() => void handleSaveGp(false)}
@@ -5805,7 +6359,11 @@ function App() {
         </header>
 
         <div className={`app-view-shell ${appView !== 'main' ? 'hidden-view' : ''}`}>
-          <div className={`workspace-layout ${activeDrawer !== 'none' ? `has-drawer-${activeDrawer}` : ''}`}>
+          <div className={[
+            'workspace-layout',
+            activeDrawer !== 'none' ? `has-drawer-${activeDrawer}` : '',
+            drawerTransitionsEnabled ? 'drawer-transitions-enabled' : ''
+          ].filter(Boolean).join(' ')}>
             <div
               className={`mobile-drawer-backdrop ${activeDrawer !== 'none' ? 'visible' : ''}`}
               onClick={() => setActiveDrawer('none')}
@@ -5838,6 +6396,27 @@ function App() {
                       id={getSidebarSectionContentId('display')}
                       hidden={isSidebarSectionCollapsed('display')}
                     >
+                      <div className="display-layout-row">
+                        <span>Layout</span>
+                        <div className="display-layout-segmented" role="group" aria-label="Score layout mode">
+                          <button
+                            type="button"
+                            className={scoreLayoutMode === 'page' ? 'active' : ''}
+                            aria-pressed={scoreLayoutMode === 'page'}
+                            onClick={() => applyScoreLayoutMode('page')}
+                          >
+                            Page
+                          </button>
+                          <button
+                            type="button"
+                            className={scoreLayoutMode === 'horizontal' ? 'active' : ''}
+                            aria-pressed={scoreLayoutMode === 'horizontal'}
+                            onClick={() => applyScoreLayoutMode('horizontal')}
+                          >
+                            Horizontal
+                          </button>
+                        </div>
+                      </div>
                       <label className="notation-toggle">
                         <span>Musical notation</span>
                         <input
@@ -5873,6 +6452,14 @@ function App() {
                           type="checkbox"
                           checked={showFretboard}
                           onChange={(e) => setShowFretboard(e.target.checked)}
+                        />
+                      </label>
+                      <label className="notation-toggle">
+                        <span>Dark score sheet</span>
+                        <input
+                          type="checkbox"
+                          checked={scoreSurfaceMode === 'dark'}
+                          onChange={(e) => applyScoreSurfaceMode(e.target.checked ? 'dark' : 'paper')}
                         />
                       </label>
                     </div>
@@ -6277,6 +6864,10 @@ function App() {
                 )}
                 <AlphaTabEditor
                   ref={editorRef}
+                  scoreTheme={scoreSurfaceMode}
+                  layoutMode={scoreLayoutMode}
+                  initialZoom={initialPrefs.zoom}
+                  initialMasterVolume={initialPrefs.masterVolumePercent / 100}
                   selectedTabCell={selectedTabCell}
                   isMultiDigitPending={isMultiDigitPending}
                   onScoreLoaded={onScoreLoaded}
@@ -7310,6 +7901,27 @@ function App() {
             <div className="preferences-grid">
               <section className="preferences-panel">
                 <h2>Display</h2>
+                <div className="preference-row">
+                  <span>Score layout</span>
+                  <div className="display-layout-segmented" role="group" aria-label="Score layout mode">
+                    <button
+                      type="button"
+                      className={scoreLayoutMode === 'page' ? 'active' : ''}
+                      aria-pressed={scoreLayoutMode === 'page'}
+                      onClick={() => applyScoreLayoutMode('page')}
+                    >
+                      Page
+                    </button>
+                    <button
+                      type="button"
+                      className={scoreLayoutMode === 'horizontal' ? 'active' : ''}
+                      aria-pressed={scoreLayoutMode === 'horizontal'}
+                      onClick={() => applyScoreLayoutMode('horizontal')}
+                    >
+                      Horizontal
+                    </button>
+                  </div>
+                </div>
                 <label className="preference-row">
                   <span>Musical notation</span>
                   <input
@@ -7345,6 +7957,14 @@ function App() {
                     type="checkbox"
                     checked={showFretboard}
                     onChange={(e) => setShowFretboard(e.target.checked)}
+                  />
+                </label>
+                <label className="preference-row">
+                  <span>Dark score sheet</span>
+                  <input
+                    type="checkbox"
+                    checked={scoreSurfaceMode === 'dark'}
+                    onChange={(e) => applyScoreSurfaceMode(e.target.checked ? 'dark' : 'paper')}
                   />
                 </label>
               </section>
@@ -7418,6 +8038,28 @@ function App() {
                       />
                     </label>
                   ))}
+                </div>
+              </section>
+
+              <section className="preferences-panel">
+                <h2>Session &amp; Autosave</h2>
+                <p className="preferences-session-copy">
+                  Your preferences, loaded playlist, track mixer settings, and unsaved score drafts are saved locally in this browser and restored automatically on reload.
+                </p>
+                <div className="preferences-session-footer">
+                  <span className="preferences-session-status">
+                    {playlist.length === 0
+                      ? 'No songs stored in current session'
+                      : `${playlist.length} ${playlist.length === 1 ? 'song' : 'songs'} stored locally`}
+                  </span>
+                  <button
+                    type="button"
+                    className="preferences-clear-session-button"
+                    disabled={playlist.length === 0}
+                    onClick={clearSavedSessionAndPlaylist}
+                  >
+                    Clear saved session
+                  </button>
                 </div>
               </section>
             </div>

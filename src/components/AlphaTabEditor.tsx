@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useImperativeHandle, forwardRef, memo } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import { assetPath } from '../utils/assetPaths';
+import {
+  applyModernScoreLayout,
+  applyModernScoreStyle,
+  applyScoreSurfaceColors,
+  type ScoreLayoutMode,
+  type ScoreSurfaceMode
+} from '../utils/scoreStyling';
 import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick } from '../utils/scoreUtils';
 
 export interface TabCellSelection {
@@ -15,6 +22,10 @@ export interface TabCellClickEvent {
 }
 
 export interface AlphaTabEditorProps {
+  scoreTheme?: ScoreSurfaceMode;
+  layoutMode?: ScoreLayoutMode;
+  initialZoom?: number;
+  initialMasterVolume?: number;
   selectedTabCell?: TabCellSelection | null;
   isMultiDigitPending?: boolean;
   onScoreLoaded?: (score: alphaTab.model.Score) => void;
@@ -45,6 +56,8 @@ export interface AlphaTabEditorRef {
   applyDisplaySettings: (options: DisplaySettingsOptions) => void;
   setNotationVisibility: (showStandardNotation: boolean, showTablature: boolean, tracks?: alphaTab.model.Track[]) => void;
   setTabRhythmMode: (rhythmMode: alphaTab.TabRhythmMode, tracks?: alphaTab.model.Track[]) => void;
+  setScoreTheme: (mode: ScoreSurfaceMode, render?: boolean) => void;
+  setLayoutMode: (mode: ScoreLayoutMode, render?: boolean) => void;
   setZoom: (zoom: number) => void;
   setPlaybackSpeed: (speed: number) => void;
   setMasterVolume: (volume: number) => void;
@@ -122,10 +135,17 @@ const getTabBeatBounds = (
   return best;
 };
 
+const getTabFirstLineOffsetY = (api: alphaTab.AlphaTabApi): number => {
+  const scale = api.settings.display.scale || 1;
+  const staffLineThickness = api.settings.display.resources.engravingSettings.staffLineThickness || 1.05;
+  return -(staffLineThickness / 2) * scale;
+};
+
 const resolvePointerToTabCell = (
   boundsLookup: alphaTab.rendering.BoundsLookup | null | undefined,
   relX: number,
-  relY: number
+  relY: number,
+  firstLineOffsetY = 0
 ): TabCellClickEvent | null => {
   if (!boundsLookup || boundsLookup.staffSystems.length === 0) return null;
 
@@ -151,12 +171,14 @@ const resolvePointerToTabCell = (
   for (const barBounds of tabBars) {
     const stringCount = barBounds.bar.staff.tuning.length;
     const step = stringCount > 1 ? barBounds.realBounds.h / (stringCount - 1) : 14;
+    const firstLineY = barBounds.realBounds.y + firstLineOffsetY;
+    const lastLineY = firstLineY + barBounds.realBounds.h;
     const hitMargin = Math.max(8, step * 0.65);
-    const top = barBounds.realBounds.y - hitMargin;
-    const bottom = barBounds.realBounds.y + barBounds.realBounds.h + hitMargin;
+    const top = firstLineY - hitMargin;
+    const bottom = lastLineY + hitMargin;
     if (relY < top || relY > bottom) continue;
 
-    const clampedY = Math.max(barBounds.realBounds.y, Math.min(barBounds.realBounds.y + barBounds.realBounds.h, relY));
+    const clampedY = Math.max(firstLineY, Math.min(lastLineY, relY));
     const distance = Math.abs(relY - clampedY);
     if (!bestTabHit || distance < bestTabHit.distance) {
       bestTabHit = { barBounds, distance, step };
@@ -178,8 +200,9 @@ const resolvePointerToTabCell = (
         };
       }
 
+      const firstLineY = barBounds.realBounds.y + firstLineOffsetY;
       const lineIndex = stringCount > 1
-        ? Math.max(0, Math.min(stringCount - 1, Math.round((relY - barBounds.realBounds.y) / step)))
+        ? Math.max(0, Math.min(stringCount - 1, Math.round((relY - firstLineY) / step)))
         : 0;
       const clickedString = stringCount - lineIndex;
       const existingNote = beatBounds.beat.notes.find(n => n.string === clickedString) ?? null;
@@ -252,6 +275,8 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
   }>({ range: null, isLooping: false });
   const appliedLoopRangeRef = useRef<{ startTick: number; endTick: number } | null>(null);
   const appliedIsLoopingRef = useRef(false);
+  const appliedScoreThemeRef = useRef<ScoreSurfaceMode>(props.scoreTheme ?? 'paper');
+  const appliedLayoutModeRef = useRef<ScoreLayoutMode>(props.layoutMode ?? 'page');
   const propsRef = useRef(props);
   useLayoutEffect(() => {
     propsRef.current = props;
@@ -339,27 +364,55 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     const scale = api.settings.display.scale || 1;
     const step = stringCount > 1 ? barBounds.realBounds.h / (stringCount - 1) : 14 * scale;
     const lineIndex = Math.max(0, Math.min(stringCount - 1, stringCount - selection.string));
-    const centerY = barBounds.realBounds.y + lineIndex * step;
+    const firstLineY = barBounds.realBounds.y + getTabFirstLineOffsetY(api);
 
     const noteBounds = tabBeatBounds.notes?.find(nb => nb.note.string === selection.string) ?? null;
+    const centerY =
+      noteBounds && noteBounds.noteHeadBounds.h > 0
+        ? noteBounds.noteHeadBounds.y + noteBounds.noteHeadBounds.h / 2
+        : firstLineY + lineIndex * step;
+
     const minW = Math.max(20, 22 * scale);
     const boxH = Math.max(15, Math.min(step * 0.96, 18 * scale));
 
     let centerX = tabBeatBounds.onNotesX;
     let boxW = minW;
 
-    if (noteBounds && noteBounds.noteHeadBounds.w > 0) {
-      centerX = noteBounds.noteHeadBounds.x + noteBounds.noteHeadBounds.w / 2;
-      boxW = Math.max(minW, noteBounds.noteHeadBounds.w + 10 * scale);
+    let chordColumnLeft = Number.POSITIVE_INFINITY;
+    let chordColumnWidth = 0;
+    if (tabBeatBounds.notes && tabBeatBounds.notes.length > 0) {
+      for (const nb of tabBeatBounds.notes) {
+        if (nb.noteHeadBounds.w > 0) {
+          if (nb.noteHeadBounds.x < chordColumnLeft) {
+            chordColumnLeft = nb.noteHeadBounds.x;
+          }
+          if (nb.noteHeadBounds.w > chordColumnWidth) {
+            chordColumnWidth = nb.noteHeadBounds.w;
+          }
+        }
+      }
+    }
+
+    if (chordColumnWidth > 0 && Number.isFinite(chordColumnLeft)) {
+      centerX = chordColumnLeft + chordColumnWidth / 2;
+      if (noteBounds && noteBounds.noteHeadBounds.w > 0) {
+        boxW = Math.max(minW, noteBounds.noteHeadBounds.w + 10 * scale);
+      }
     } else if (selection.beat.isEmpty && tabBeatBounds.onNotesX <= tabBeatBounds.realBounds.x + 2) {
       centerX = tabBeatBounds.realBounds.x + Math.min(26 * scale, tabBeatBounds.realBounds.w / 2);
     }
 
     const surface = getCachedSurface(container);
-    const outerRect = container.parentElement?.getBoundingClientRect();
+    const outerEl = container.parentElement;
+    const outerRect = outerEl?.getBoundingClientRect();
     const surfaceRect = surface?.getBoundingClientRect();
-    const offsetX = surfaceRect && outerRect ? surfaceRect.left - outerRect.left : 0;
-    const offsetY = surfaceRect && outerRect ? surfaceRect.top - outerRect.top : 0;
+    // position: absolute on .tab-edit-cursor is anchored to outerEl's padding box (inside its border).
+    const offsetX = surfaceRect && outerRect && outerEl
+      ? surfaceRect.left - (outerRect.left + outerEl.clientLeft)
+      : 0;
+    const offsetY = surfaceRect && outerRect && outerEl
+      ? surfaceRect.top - (outerRect.top + outerEl.clientTop)
+      : 0;
 
     cursorEl.style.display = 'block';
     cursorEl.style.transform = `translate3d(${offsetX + centerX - boxW / 2}px, ${offsetY + centerY - boxH / 2}px, 0)`;
@@ -380,34 +433,42 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     const scrollElement = container.closest('.editor-container') as HTMLElement | null;
     const surfaceContainer = container.parentElement;
 
-    const api = new alphaTab.AlphaTabApi(container, {
-      core: {
-        fontDirectory: assetPath('alphatab/font/'),
-        includeNoteBounds: true,
-        logLevel: import.meta.env.DEV ? alphaTab.LogLevel.Warning : alphaTab.LogLevel.Error,
-      },
-      player: {
-        playerMode: alphaTab.PlayerMode.EnabledAutomatic,
-        soundFont: assetPath('alphatab/soundfont/sonivox.sf3'),
-        enableCursor: true,
-        enableAnimatedBeatCursor: false,
-        enableElementHighlighting: true,
-        enablePlaybackRangeSelection: true,
-        resetPlaybackRangeOnClick: false,
-        scrollElement: scrollElement ?? undefined,
-        scrollMode: alphaTab.ScrollMode.OffScreen,
-        scrollOffsetY: -56,
-        scrollSpeed: 180,
-        nativeBrowserSmoothScroll: true,
-        positionUpdateIntervalInMilliseconds: 16,
-      },
-      display: {
-        layoutMode: alphaTab.LayoutMode.Page,
-      },
-      importer: {
-        beatTextAsLyrics: true,
-      }
-    });
+    const settings = new alphaTab.Settings();
+    settings.core.fontDirectory = assetPath('alphatab/font/');
+    settings.core.includeNoteBounds = true;
+    settings.core.logLevel = import.meta.env.DEV ? alphaTab.LogLevel.Warning : alphaTab.LogLevel.Error;
+
+    settings.player.playerMode = alphaTab.PlayerMode.EnabledAutomatic;
+    settings.player.soundFont = assetPath('alphatab/soundfont/sonivox.sf3');
+    settings.player.enableCursor = true;
+    settings.player.enableAnimatedBeatCursor = false;
+    settings.player.enableElementHighlighting = true;
+    settings.player.enablePlaybackRangeSelection = true;
+    settings.player.resetPlaybackRangeOnClick = false;
+    if (scrollElement) {
+      settings.player.scrollElement = scrollElement;
+    }
+    settings.player.scrollMode = alphaTab.ScrollMode.OffScreen;
+    settings.player.scrollOffsetY = -56;
+    settings.player.scrollSpeed = 180;
+    settings.player.nativeBrowserSmoothScroll = true;
+    settings.player.positionUpdateIntervalInMilliseconds = 16;
+
+    settings.importer.beatTextAsLyrics = true;
+
+    const initialScoreTheme: ScoreSurfaceMode = propsRef.current.scoreTheme ?? 'paper';
+    const initialLayoutMode: ScoreLayoutMode = propsRef.current.layoutMode ?? 'page';
+    appliedScoreThemeRef.current = initialScoreTheme;
+    appliedLayoutModeRef.current = initialLayoutMode;
+    applyModernScoreStyle(settings, initialScoreTheme, initialLayoutMode);
+    if (propsRef.current.initialZoom && propsRef.current.initialZoom !== 1) {
+      settings.display.scale = propsRef.current.initialZoom;
+    }
+    if (propsRef.current.initialMasterVolume !== undefined) {
+      masterVolumeRef.current = Math.max(0, Math.min(1, propsRef.current.initialMasterVolume));
+    }
+
+    const api = new alphaTab.AlphaTabApi(container, settings);
 
     api.customCursorHandler = {
       onAttach: () => undefined,
@@ -447,14 +508,57 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       if (shouldIgnoreCursorScroll(beatBounds)) return;
       if (!scrollElement || !surfaceContainer) return;
 
+      const isHorizontal = appliedLayoutModeRef.current === 'horizontal';
       const masterBarBounds = beatBounds.barBounds.masterBarBounds;
+      const barBounds = masterBarBounds.realBounds;
+
+      if (isHorizontal) {
+        const leadAnchor = Math.min(200, Math.max(48, scrollElement.clientWidth * 0.24));
+        const barLeft = surfaceContainer.offsetLeft + barBounds.x;
+        const beatX = surfaceContainer.offsetLeft + beatBounds.onNotesX;
+        const visibleLeft = scrollElement.scrollLeft;
+        const visibleRight = visibleLeft + scrollElement.clientWidth;
+        const isNewBar = lastScrolledMasterBarRef.current !== masterBarBounds;
+        const isWideBarBeatOutOfView =
+          barBounds.w > scrollElement.clientWidth * 0.65 &&
+          (beatX < visibleLeft + 40 || beatX > visibleRight - 72);
+
+        if (!force && !isNewBar && !isWideBarBeatOutOfView) {
+          pendingSeekScrollTickRef.current = null;
+          return;
+        }
+        lastScrolledMasterBarRef.current = masterBarBounds;
+
+        const targetAnchorX = isWideBarBeatOutOfView && !isNewBar && !force ? beatX : barLeft;
+        const nextLeft = Math.max(0, targetAnchorX - leadAnchor);
+
+        const barTop = surfaceContainer.offsetTop + barBounds.y;
+        const barBottom = barTop + barBounds.h;
+        const visibleTop = scrollElement.scrollTop;
+        const visibleBottom = visibleTop + scrollElement.clientHeight;
+        const nextTop =
+          force || (barBounds.h < scrollElement.clientHeight && (barTop < visibleTop + 20 || barBottom > visibleBottom - 20))
+            ? Math.max(0, barTop - 20)
+            : scrollElement.scrollTop;
+
+        if (nextTop !== scrollElement.scrollTop || nextLeft !== scrollElement.scrollLeft) {
+          scrollElement.scrollTo({
+            top: nextTop,
+            left: nextLeft,
+            behavior: force ? 'auto' : 'smooth'
+          });
+        }
+
+        pendingSeekScrollTickRef.current = null;
+        return;
+      }
+
       if (!force && lastScrolledMasterBarRef.current === masterBarBounds) {
         pendingSeekScrollTickRef.current = null;
         return;
       }
       lastScrolledMasterBarRef.current = masterBarBounds;
 
-      const barBounds = masterBarBounds.realBounds;
       const verticalPadding = 56;
       const horizontalPadding = 32;
       const barTop = surfaceContainer.offsetTop + barBounds.y;
@@ -604,7 +708,12 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       const surfaceRect = surface.getBoundingClientRect();
       const relX = event.clientX - surfaceRect.left;
       const relY = event.clientY - surfaceRect.top;
-      const hit = resolvePointerToTabCell(api.renderer.boundsLookup, relX, relY);
+      const hit = resolvePointerToTabCell(
+        api.renderer.boundsLookup,
+        relX,
+        relY,
+        getTabFirstLineOffsetY(api)
+      );
       if (!hit) {
         if (loopStateRef.current.range !== null) {
           propsRef.current.onSheetPlaybackRangeSelected?.(null);
@@ -651,8 +760,21 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       }
     };
 
+    const handleHorizontalWheel = (event: WheelEvent) => {
+      if (isDisposed || !scrollElement) return;
+      if (appliedLayoutModeRef.current !== 'horizontal') return;
+      if (event.ctrlKey || event.metaKey) return;
+      if (event.deltaY === 0 || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      if (scrollElement.scrollWidth <= scrollElement.clientWidth + 2) return;
+      if (scrollElement.scrollHeight > scrollElement.clientHeight + 6) return;
+
+      event.preventDefault();
+      scrollElement.scrollLeft += event.deltaY;
+    };
+
     container.addEventListener('mousedown', handleSurfaceMouseDown);
     scrollElement?.addEventListener('mousedown', handleScrollBackdropMouseDown);
+    scrollElement?.addEventListener('wheel', handleHorizontalWheel, { passive: false });
     window.addEventListener('mouseup', handleWindowMouseUp);
 
     api.beatMouseDown.on((beat) => {
@@ -704,6 +826,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       isPointerDownOnSurfaceRef.current = false;
       container.removeEventListener('mousedown', handleSurfaceMouseDown);
       scrollElement?.removeEventListener('mousedown', handleScrollBackdropMouseDown);
+      scrollElement?.removeEventListener('wheel', handleHorizontalWheel);
       window.removeEventListener('mouseup', handleWindowMouseUp);
       if (midiReloadTimerRef.current !== null) {
         window.clearTimeout(midiReloadTimerRef.current);
@@ -727,6 +850,33 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       apiRef.current = null;
     };
   }, [getCachedSurface, syncSheetLoopHighlight]);
+
+  useEffect(() => {
+    const nextTheme: ScoreSurfaceMode = props.scoreTheme ?? 'paper';
+    const api = apiRef.current;
+    if (!api || appliedScoreThemeRef.current === nextTheme) return;
+    appliedScoreThemeRef.current = nextTheme;
+    applyScoreSurfaceColors(api.settings.display.resources, nextTheme);
+    api.updateSettings();
+    if (api.score) {
+      api.render();
+    }
+  }, [props.scoreTheme]);
+
+  useEffect(() => {
+    const nextLayout: ScoreLayoutMode = props.layoutMode ?? 'page';
+    const api = apiRef.current;
+    if (!api || appliedLayoutModeRef.current === nextLayout) return;
+    appliedLayoutModeRef.current = nextLayout;
+    applyModernScoreLayout(api.settings.display, nextLayout);
+    lastScrolledMasterBarRef.current = null;
+    api.updateSettings();
+    if (api.score) {
+      pendingSeekScrollTickRef.current = api.tickPosition;
+      pendingPostRenderScrollRef.current = true;
+      api.render();
+    }
+  }, [props.layoutMode]);
 
   useImperativeHandle(ref, () => ({
     loadScore: (data: unknown, trackIndices?: number[]) => {
@@ -844,6 +994,29 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       if (tracks?.length) {
         api.renderTracks(tracks);
       } else {
+        api.render();
+      }
+    },
+    setScoreTheme: (mode: ScoreSurfaceMode, render = true) => {
+      appliedScoreThemeRef.current = mode;
+      const api = apiRef.current;
+      if (!api) return;
+      applyScoreSurfaceColors(api.settings.display.resources, mode);
+      api.updateSettings();
+      if (render && api.score) {
+        api.render();
+      }
+    },
+    setLayoutMode: (mode: ScoreLayoutMode, render = true) => {
+      const api = apiRef.current;
+      if (!api || appliedLayoutModeRef.current === mode) return;
+      appliedLayoutModeRef.current = mode;
+      applyModernScoreLayout(api.settings.display, mode);
+      lastScrolledMasterBarRef.current = null;
+      api.updateSettings();
+      if (render && api.score) {
+        pendingSeekScrollTickRef.current = api.tickPosition;
+        pendingPostRenderScrollRef.current = true;
         api.render();
       }
     },
@@ -980,8 +1153,11 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     }
   }), [executeMidiReload, syncSheetLoopHighlight]);
 
+  const scoreThemeClass = (props.scoreTheme ?? 'paper') === 'dark' ? 'dark-sheet' : 'paper-sheet';
+  const layoutClass = (props.layoutMode ?? 'page') === 'horizontal' ? 'horizontal-layout' : 'page-layout';
+
   return (
-    <div className="at-container">
+    <div className={`at-container ${scoreThemeClass} ${layoutClass}`}>
       <div ref={containerRef}></div>
       <div
         ref={tabCursorRef}

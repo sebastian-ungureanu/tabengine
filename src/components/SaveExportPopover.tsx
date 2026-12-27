@@ -7,6 +7,7 @@ export interface SaveExportPopoverProps {
   songTitle: string;
   hasUnsavedChanges: boolean;
   lastSavedAt: number | null;
+  lastAutosavedAt?: number | null;
   exportNotice: string | null;
   isSaving: boolean;
   onSaveGp: () => void;
@@ -31,6 +32,7 @@ export const SaveExportPopover = memo(({
   songTitle,
   hasUnsavedChanges,
   lastSavedAt,
+  lastAutosavedAt = null,
   exportNotice,
   isSaving,
   onSaveGp,
@@ -41,6 +43,7 @@ export const SaveExportPopover = memo(({
 }: SaveExportPopoverProps) => {
   const canPickFile = useMemo(() => supportsSaveFilePicker(), []);
   const savedTimeLabel = formatSavedTime(lastSavedAt);
+  const autosavedTimeLabel = formatSavedTime(lastAutosavedAt);
   const popoverRef = useRef<HTMLDivElement>(null);
   const popoverProps = { popover: 'auto' } as Record<string, string>;
 
@@ -82,6 +85,11 @@ export const SaveExportPopover = memo(({
       {scoreLoaded && (
         <div className="save-export-song-meta">
           <span title={songTitle}>{songTitle}</span>
+          {hasUnsavedChanges && autosavedTimeLabel && (
+            <small className="save-export-autosave-hint">
+              Draft autosaved locally at {autosavedTimeLabel}
+            </small>
+          )}
         </div>
       )}
 
