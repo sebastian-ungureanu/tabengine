@@ -55,6 +55,7 @@ html, body, #root {
   font-synthesis-weight: none;
   font-synthesis-style: none;
   overflow: hidden;
+  -webkit-text-size-adjust: 100%;
 }
 
 *, *:before, *:after {

@@ -31,8 +31,16 @@ export interface PracticePopoverProps {
   globalTransposeSemitones: number;
   onGlobalTransposeChange: (semitones: number) => void;
   showFretboard: boolean;
+  visualizerLabel?: string;
   onToggleFretboard: () => void;
   onOpenTuner: () => void;
+  tempo: number;
+  onUpdateTempo: (bpm: number) => void;
+  onResetTempo: () => void;
+  isMetronomeEnabled: boolean;
+  onToggleMetronome: () => void;
+  isCountInEnabled: boolean;
+  onToggleCountIn: () => void;
 }
 
 export const PracticePopover = memo(({
@@ -56,8 +64,16 @@ export const PracticePopover = memo(({
   globalTransposeSemitones,
   onGlobalTransposeChange,
   showFretboard,
+  visualizerLabel = 'Live Visual Fretboard',
   onToggleFretboard,
-  onOpenTuner
+  onOpenTuner,
+  tempo,
+  onUpdateTempo,
+  onResetTempo,
+  isMetronomeEnabled,
+  onToggleMetronome,
+  isCountInEnabled,
+  onToggleCountIn
 }: PracticePopoverProps) => {
   const uid = useId();
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -99,7 +115,71 @@ export const PracticePopover = memo(({
     >
       <div className="practice-popover-header">
         <strong>Practice Studio</strong>
-        <span>Bar {scoreLoaded ? currentBarIndex + 1 : '-'}</span>
+        <div className="practice-popover-header-right">
+          <span>Bar {scoreLoaded ? currentBarIndex + 1 : '-'}</span>
+          <button
+            type="button"
+            className="popover-close-button"
+            aria-label="Close Practice Studio"
+            onClick={() => popoverRef.current?.hidePopover?.()}
+          >
+            ×
+          </button>
+        </div>
+      </div>
+
+      {/* Compact-viewport Tempo, Metronome & Count-in */}
+      <div className="practice-section practice-tempo-section">
+        <div className="practice-field">
+          <div className="practice-field-top">
+            <label htmlFor={`${uid}-tempo-range`}>Tempo</label>
+            <strong>{scoreLoaded ? `${Math.round(tempo)} BPM` : '-'}</strong>
+          </div>
+          <div className="practice-volume-row">
+            <input
+              id={`${uid}-tempo-range`}
+              type="range"
+              min="30"
+              max="240"
+              step="1"
+              disabled={!scoreLoaded}
+              value={Math.round(tempo) || 120}
+              onChange={(e) => onUpdateTempo(parseInt(e.target.value, 10) || 120)}
+            />
+            <button
+              type="button"
+              disabled={!scoreLoaded}
+              onClick={onResetTempo}
+            >
+              Reset
+            </button>
+          </div>
+          <div className="practice-tempo-stepper-row" role="group" aria-label="Tempo fine adjustment">
+            <button type="button" disabled={!scoreLoaded} onClick={() => onUpdateTempo(tempo - 5)}>-5</button>
+            <button type="button" disabled={!scoreLoaded} onClick={() => onUpdateTempo(tempo - 1)}>-1</button>
+            <button type="button" disabled={!scoreLoaded} onClick={() => onUpdateTempo(tempo + 1)}>+1</button>
+            <button type="button" disabled={!scoreLoaded} onClick={() => onUpdateTempo(tempo + 5)}>+5</button>
+          </div>
+        </div>
+
+        <div className="practice-rhythm-toggles">
+          <button
+            type="button"
+            className={isMetronomeEnabled ? 'active' : ''}
+            aria-pressed={isMetronomeEnabled}
+            onClick={onToggleMetronome}
+          >
+            Metronome {isMetronomeEnabled ? 'On' : 'Off'}
+          </button>
+          <button
+            type="button"
+            className={isCountInEnabled ? 'active' : ''}
+            aria-pressed={isCountInEnabled}
+            onClick={onToggleCountIn}
+          >
+            Count-in {isCountInEnabled ? 'On' : 'Off'}
+          </button>
+        </div>
       </div>
 
       {/* Master Volume & Global Pitch Shift */}
@@ -165,7 +245,7 @@ export const PracticePopover = memo(({
         </div>
 
         <div className="practice-toggle-row">
-          <label htmlFor={`${uid}-fretboard-toggle`}>Live Visual Fretboard</label>
+          <label htmlFor={`${uid}-fretboard-toggle`}>{visualizerLabel}</label>
           <input
             id={`${uid}-fretboard-toggle`}
             type="checkbox"

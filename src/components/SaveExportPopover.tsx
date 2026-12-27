@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { supportsSaveFilePicker } from '../utils/scoreExport';
 
 export interface SaveExportPopoverProps {
@@ -41,30 +41,42 @@ export const SaveExportPopover = memo(({
 }: SaveExportPopoverProps) => {
   const canPickFile = useMemo(() => supportsSaveFilePicker(), []);
   const savedTimeLabel = formatSavedTime(lastSavedAt);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const popoverProps = { popover: 'auto' } as Record<string, string>;
 
   return (
     <div
+      ref={popoverRef}
       id={popoverId}
       className="practice-popover save-export-popover"
       {...popoverProps}
     >
       <div className="practice-popover-header">
         <strong>Save &amp; Export</strong>
-        <span
-          className={[
-            'save-status-pill',
-            !scoreLoaded ? 'idle' : hasUnsavedChanges ? 'dirty' : 'saved'
-          ].join(' ')}
-        >
-          {!scoreLoaded
-            ? 'No song'
-            : hasUnsavedChanges
-              ? 'Unsaved changes'
-              : savedTimeLabel
-                ? `Saved ${savedTimeLabel}`
-                : 'Saved'}
-        </span>
+        <div className="practice-popover-header-right">
+          <span
+            className={[
+              'save-status-pill',
+              !scoreLoaded ? 'idle' : hasUnsavedChanges ? 'dirty' : 'saved'
+            ].join(' ')}
+          >
+            {!scoreLoaded
+              ? 'No song'
+              : hasUnsavedChanges
+                ? 'Unsaved changes'
+                : savedTimeLabel
+                  ? `Saved ${savedTimeLabel}`
+                  : 'Saved'}
+          </span>
+          <button
+            type="button"
+            className="popover-close-button"
+            aria-label="Close Save and Export"
+            onClick={() => popoverRef.current?.hidePopover?.()}
+          >
+            ×
+          </button>
+        </div>
       </div>
 
       {scoreLoaded && (

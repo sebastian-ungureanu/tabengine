@@ -4,6 +4,7 @@ import AlphaTabEditor, { type AlphaTabEditorRef, type TabCellClickEvent, type Ta
 import type { BeatExpressionSnapshot } from './components/BeatExpressionEditor';
 import type { FretboardViewRef } from './components/FretboardView';
 import InstrumentIcon from './components/InstrumentIcon';
+import type { KeyboardViewRef, VisualizerMode } from './components/KeyboardView';
 import PracticePopover, { type SpeedTrainerState } from './components/PracticePopover';
 import type { NoteDetailSnapshot } from './components/TechniqueDetailEditor';
 import TimelineView, { type TimelineViewRef, type TrackSettings } from './components/TimelineView';
@@ -38,6 +39,7 @@ const BarEditorSection = lazy(() => import('./components/BarEditorSection'));
 const BeatExpressionEditor = lazy(() => import('./components/BeatExpressionEditor'));
 const ChordDiagram = lazy(() => import('./components/ChordDiagram'));
 const FretboardView = lazy(() => import('./components/FretboardView'));
+const KeyboardView = lazy(() => import('./components/KeyboardView'));
 const NewSongDialog = lazy(() => import('./components/NewSongDialog'));
 const NonStringNoteEditor = lazy(() => import('./components/NonStringNoteEditor'));
 const SaveExportPopover = lazy(() => import('./components/SaveExportPopover'));
@@ -91,7 +93,7 @@ import {
 import { computeBarTiming, findBarIndexAtTick, getBeatPlaybackTick, getTracksInOrder, type ScoreBarTiming } from './utils/scoreUtils';
 import './App.css';
 
-type IconName = 'skip-back' | 'rewind' | 'play' | 'pause' | 'fast-forward' | 'stop' | 'minus' | 'plus' | 'arrow-up' | 'arrow-down' | 'metronome' | 'count-in' | 'reset' | 'song-prev' | 'song-next' | 'trash' | 'moon' | 'sun' | 'fullscreen' | 'fullscreen-exit' | 'undo' | 'redo' | 'loop' | 'fretboard' | 'save' | 'file-plus' | 'tuner';
+type IconName = 'skip-back' | 'rewind' | 'play' | 'pause' | 'fast-forward' | 'stop' | 'minus' | 'plus' | 'arrow-up' | 'arrow-down' | 'metronome' | 'count-in' | 'reset' | 'song-prev' | 'song-next' | 'trash' | 'moon' | 'sun' | 'fullscreen' | 'fullscreen-exit' | 'undo' | 'redo' | 'loop' | 'fretboard' | 'keyboard' | 'save' | 'file-plus' | 'tuner' | 'more' | 'tracks' | 'sliders' | 'timeline' | 'playlist' | 'close' | 'arrow-left' | 'chevron-down';
 type ThemeMode = 'dark' | 'light';
 
 interface TrackLyrics {
@@ -618,6 +620,16 @@ const Icon = memo(({ name }: { name: IconName }) => {
           <path d="M3 14h18" />
         </svg>
       );
+    case 'keyboard':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="M9 13v6" />
+          <path d="M15 13v6" />
+          <path d="M7.5 5v8h3V5" fill="currentColor" stroke="none" />
+          <path d="M13.5 5v8h3V5" fill="currentColor" stroke="none" />
+        </svg>
+      );
     case 'save':
       return (
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -641,6 +653,73 @@ const Icon = memo(({ name }: { name: IconName }) => {
           <path d="M8 3v7a4 4 0 0 0 8 0V3" />
           <path d="M12 14v7" />
           <circle cx="12" cy="21" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case 'more':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none" />
+          <circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none" />
+          <circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case 'tracks':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6h16" />
+          <path d="M4 12h16" />
+          <path d="M4 18h16" />
+          <circle cx="9" cy="6" r="2" fill="currentColor" />
+          <circle cx="15" cy="12" r="2" fill="currentColor" />
+          <circle cx="11" cy="18" r="2" fill="currentColor" />
+        </svg>
+      );
+    case 'sliders':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m14.5 5.5 4 4L9 19H5v-4l9.5-9.5Z" />
+          <path d="m12.5 7.5 4 4" />
+        </svg>
+      );
+    case 'timeline':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M3 9h18" />
+          <path d="M8 13h5" />
+          <path d="M11 16.5h6" />
+          <path d="M9 4v5" />
+          <path d="M15 4v5" />
+        </svg>
+      );
+    case 'playlist':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6h12" />
+          <path d="M4 11h12" />
+          <path d="M4 16h8" />
+          <path d="M18 16V9l3 1" />
+          <circle cx="16.5" cy="16.5" r="2" />
+        </svg>
+      );
+    case 'close':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 6 18 18" />
+          <path d="M18 6 6 18" />
+        </svg>
+      );
+    case 'arrow-left':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M19 12H5" />
+          <path d="m12 19-7-7 7-7" />
+        </svg>
+      );
+    case 'chevron-down':
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
         </svg>
       );
   }
@@ -1102,6 +1181,7 @@ const formatSongPreview = (song: PlaylistSong | null) => {
 function App() {
   const appContainerRef = useRef<HTMLDivElement>(null);
   const appMenuRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   const toolbarFileInputRef = useRef<HTMLInputElement>(null);
   const deleteTrackDialogRef = useRef<HTMLDialogElement>(null);
   const addTrackDialogRef = useRef<HTMLDialogElement>(null);
@@ -1112,6 +1192,7 @@ function App() {
   const editorRef = useRef<AlphaTabEditorRef>(null);
   const timelineRef = useRef<TimelineViewRef>(null);
   const fretboardRef = useRef<FretboardViewRef>(null);
+  const keyboardRef = useRef<KeyboardViewRef>(null);
   const playlistIdRef = useRef(0);
   const currentTickRef = useRef(0);
   const panReloadTimerRef = useRef<number | null>(null);
@@ -1140,11 +1221,19 @@ function App() {
   const clipboardRef = useRef<ScoreClipboardData | null>(null);
   const currentTimeSpanRef = useRef<HTMLSpanElement>(null);
   const endTimeSpanRef = useRef<HTMLSpanElement>(null);
+  const mobileCurrentTimeSpanRef = useRef<HTMLSpanElement>(null);
+  const mobileEndTimeSpanRef = useRef<HTMLSpanElement>(null);
   const displayedTimesRef = useRef({ currentSec: -1, endSec: -1 });
 
   const [score, setScore] = useState<alphaTab.model.Score | null>(null);
   const [appView, setAppView] = useState<'main' | 'preferences'>('main');
   const [isAppMenuOpen, setIsAppMenuOpen] = useState(false);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState<'none' | 'left' | 'right'>('none');
+  const [isTimelineCollapsed, setIsTimelineCollapsed] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return window.innerWidth <= 720 || (window.innerHeight <= 520 && window.innerWidth <= 1024);
+  });
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>('dark');
   const [leftPanelTab, setLeftPanelTab] = useState<'tabs' | 'chords' | 'lyrics'>('tabs');
@@ -1233,6 +1322,10 @@ function App() {
   const [masterVolumePercent, setMasterVolumePercent] = useState(100);
   const [globalTransposeSemitones, setGlobalTransposeSemitones] = useState(0);
   const [showFretboard, setShowFretboard] = useState(false);
+  const [visualizerModeOverride, setVisualizerModeOverride] = useState<{
+    trackIndex: number | null;
+    mode: VisualizerMode;
+  } | null>(null);
   const [currentBarIndex, setCurrentBarIndex] = useState(0);
   const [speedTrainer, setSpeedTrainer] = useState<SpeedTrainerState>({
     enabled: false,
@@ -1257,14 +1350,22 @@ function App() {
     const nextEndSec = Math.max(0, Math.floor(endTimeMs / 1000));
     if (displayedTimesRef.current.currentSec !== nextCurrentSec) {
       displayedTimesRef.current.currentSec = nextCurrentSec;
+      const formatted = formatTime(nextCurrentSec * 1000);
       if (currentTimeSpanRef.current) {
-        currentTimeSpanRef.current.textContent = formatTime(nextCurrentSec * 1000);
+        currentTimeSpanRef.current.textContent = formatted;
+      }
+      if (mobileCurrentTimeSpanRef.current) {
+        mobileCurrentTimeSpanRef.current.textContent = formatted;
       }
     }
     if (displayedTimesRef.current.endSec !== nextEndSec) {
       displayedTimesRef.current.endSec = nextEndSec;
+      const formatted = formatTime(nextEndSec * 1000);
       if (endTimeSpanRef.current) {
-        endTimeSpanRef.current.textContent = formatTime(nextEndSec * 1000);
+        endTimeSpanRef.current.textContent = formatted;
+      }
+      if (mobileEndTimeSpanRef.current) {
+        mobileEndTimeSpanRef.current.textContent = formatted;
       }
     }
   }, []);
@@ -1286,6 +1387,23 @@ function App() {
       ? orderedTracks.find(track => track.index === focusedTrackIndex)
       : null
   ) ?? orderedTracks.find(track => activeTrackSet.has(track.index)) ?? orderedTracks[0] ?? null;
+
+  const selectedTrackPrimaryStaff = selectedTrack?.staves[0] ?? null;
+  const defaultVisualizerMode: VisualizerMode =
+    selectedTrackPrimaryStaff &&
+    !selectedTrackPrimaryStaff.isStringed &&
+    !selectedTrackPrimaryStaff.isPercussion &&
+    !selectedTrack?.isPercussion
+      ? 'keyboard'
+      : 'fretboard';
+  const selectedTrackIdForVisualizer = selectedTrack?.index ?? null;
+  const effectiveVisualizerMode: VisualizerMode =
+    visualizerModeOverride && visualizerModeOverride.trackIndex === selectedTrackIdForVisualizer
+      ? visualizerModeOverride.mode
+      : defaultVisualizerMode;
+  const handleSwitchVisualizerMode = useCallback((mode: VisualizerMode) => {
+    setVisualizerModeOverride({ trackIndex: selectedTrackIdForVisualizer, mode });
+  }, [selectedTrackIdForVisualizer]);
 
   const trackLyrics = useMemo(() => {
     if (leftPanelTab !== 'lyrics' || !score) return [];
@@ -1456,6 +1574,62 @@ function App() {
       window.removeEventListener('keydown', handleEscape);
     };
   }, [isAppMenuOpen]);
+
+  useEffect(() => {
+    if (!isMoreMenuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target as Node)) {
+        setIsMoreMenuOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMoreMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [isMoreMenuOpen]);
+
+  useEffect(() => {
+    if (activeDrawer === 'none') return;
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (
+        event.key === 'Escape' &&
+        !deleteTrackDialogRef.current?.open &&
+        !addTrackDialogRef.current?.open &&
+        !isNewSongDialogOpen &&
+        !isTunerDialogOpen
+      ) {
+        setActiveDrawer('none');
+      }
+    };
+
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [activeDrawer, isNewSongDialogOpen, isTunerDialogOpen]);
+
+  useEffect(() => {
+    const syncDrawerToViewport = () => {
+      const width = window.innerWidth;
+      if (width > 1180) {
+        setActiveDrawer('none');
+      } else if (width > 1024) {
+        setActiveDrawer(current => current === 'left' ? 'none' : current);
+      }
+    };
+
+    window.addEventListener('resize', syncDrawerToViewport);
+    return () => window.removeEventListener('resize', syncDrawerToViewport);
+  }, []);
 
   useEffect(() => {
     const dialog = deleteTrackDialogRef.current;
@@ -2178,6 +2352,7 @@ function App() {
     setIsLoopEnabled(false);
     setCurrentBarIndex(0);
     fretboardRef.current?.clearPlaybackBeats();
+    keyboardRef.current?.clearPlaybackBeats();
 
     const playlistLoad = pendingPlaylistLoadRef.current;
     const playlistId = playlistLoad?.id || `song-${playlistIdRef.current += 1}`;
@@ -2278,6 +2453,9 @@ function App() {
       fileName: song.fileName,
       markDirty: Boolean(song.isDirty)
     });
+    if (window.innerWidth <= 1180) {
+      setActiveDrawer('none');
+    }
   };
 
   const deletePlaylistSong = (song: PlaylistSong) => {
@@ -2338,6 +2516,7 @@ function App() {
       setIsLoopEnabled(false);
       setCurrentBarIndex(0);
       fretboardRef.current?.clearPlaybackBeats();
+      keyboardRef.current?.clearPlaybackBeats();
     }
   };
 
@@ -3085,6 +3264,7 @@ function App() {
 
   const handleActiveBeatsChanged = useCallback((beats: alphaTab.model.Beat[]) => {
     fretboardRef.current?.updatePlaybackBeats(beats);
+    keyboardRef.current?.updatePlaybackBeats(beats);
   }, []);
 
   const handleFretboardClick = useCallback((alphaTabString: number, fret: number) => {
@@ -4574,6 +4754,16 @@ function App() {
     rerenderEditedNote(beat.voice.bar.index);
   }, [recordUndoSnapshot, rerenderEditedNote, syncSelectedElementStyles]);
 
+  const handleKeyboardKeyClick = useCallback((midi: number) => {
+    const beat = selectedBeatRef.current;
+    if (!beat) return;
+    const staff = beat.voice.bar.staff;
+    if (staff.isStringed || staff.isPercussion) return;
+    const octave = Math.floor(midi / 12);
+    const tone = ((midi % 12) + 12) % 12;
+    handleTogglePitchedNote(octave, tone);
+  }, [handleTogglePitchedNote]);
+
   const selectFirstBeatOfBar = useCallback((
     barIndex: number,
     scrollToCursor = true,
@@ -4847,6 +5037,8 @@ function App() {
   const switchAppView = (nextView: 'main' | 'preferences') => {
     setAppView(nextView);
     setIsAppMenuOpen(false);
+    setIsMoreMenuOpen(false);
+    setActiveDrawer('none');
   };
 
   const toggleFullscreen = () => {
@@ -4861,6 +5053,85 @@ function App() {
   const toggleThemeMode = () => {
     setThemeMode(current => current === 'dark' ? 'light' : 'dark');
   };
+
+  const canFullscreen = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled);
+  const hasActivePracticeTools =
+    isLoopEnabled ||
+    speedTrainer.enabled ||
+    globalTransposeSemitones !== 0 ||
+    masterVolumePercent < 100;
+  const hasActiveMobilePracticeTools =
+    hasActivePracticeTools || isMetronomeEnabled || isCountInEnabled;
+  const hasSelection = Boolean(selectedNote || selectedBeat);
+
+  const openPopoverById = (id: string) => {
+    setIsMoreMenuOpen(false);
+    setIsAppMenuOpen(false);
+    setActiveDrawer('none');
+    const el = document.getElementById(id) as (HTMLElement & { showPopover?: () => void }) | null;
+    try {
+      el?.showPopover?.();
+    } catch {
+      // Ignore if popover is already open
+    }
+  };
+
+  const toggleDrawer = (
+    side: 'left' | 'right',
+    options?: {
+      leftTab?: 'tabs' | 'chords' | 'lyrics';
+      rightTab?: 'song' | 'playlist';
+      expandSection?: SidebarSectionId;
+    }
+  ) => {
+    setIsAppMenuOpen(false);
+    setIsMoreMenuOpen(false);
+    if (options?.leftTab) {
+      setLeftPanelTab(options.leftTab);
+    }
+    if (options?.rightTab) {
+      setRightPanelTab(options.rightTab);
+    }
+    if (options?.expandSection) {
+      setCollapsedSidebarSections(prev => ({
+        ...prev,
+        [options.expandSection!]: false
+      }));
+    }
+    setActiveDrawer(current => {
+      if (current === side) {
+        if (side === 'right' && options?.rightTab && options.rightTab !== rightPanelTab) {
+          return side;
+        }
+        if (side === 'left' && options?.leftTab && options.leftTab !== leftPanelTab) {
+          return side;
+        }
+        return 'none';
+      }
+      return side;
+    });
+  };
+
+  const handleSongTitleClick = () => {
+    if (appView !== 'main') {
+      setAppView('main');
+    }
+    if (window.innerWidth <= 1180) {
+      toggleDrawer('right', { rightTab: 'playlist' });
+    } else {
+      setRightPanelTab('playlist');
+    }
+  };
+
+  const mobileSelectionLabel = selectedNote && selectedNote.isStringed
+    ? `Bar ${selectedBeat?.barNumber ?? currentBarIndex + 1} · ${selectedNote.isDead ? 'Dead (X)' : `Fret ${selectedNote.fret}`}`
+    : selectedBeat?.isPercussion
+      ? `Bar ${selectedBeat.barNumber} · Drums`
+      : selectedBeat?.isRest
+        ? `Bar ${selectedBeat.barNumber} · Rest`
+        : selectedBeat
+          ? `Bar ${selectedBeat.barNumber} · Beat`
+          : '';
 
   return (
     <div
@@ -4912,8 +5183,18 @@ function App() {
             <span>Tab Engine</span>
           </div>
 
+          <ToolbarButton
+            className={`icon-button toolbar-drawer-toggle tracks-drawer-toggle ${activeDrawer === 'left' ? 'active' : ''}`}
+            aria-label="Tracks, chords, and lyrics"
+            tooltip="Tracks, chords & lyrics"
+            aria-expanded={activeDrawer === 'left'}
+            onClick={() => toggleDrawer('left')}
+          >
+            <Icon name="tracks" />
+          </ToolbarButton>
+
           <div className="transport-cluster" role="group" aria-label="Playback controls">
-            <ToolbarButton className="icon-button transport-button" onClick={seekToSongStart} isDisabled={!score} aria-label="Skip to start" tooltip="Skip to start">
+            <ToolbarButton className="icon-button transport-button transport-skip-btn" onClick={seekToSongStart} isDisabled={!score} aria-label="Skip to start" tooltip="Skip to start">
               <Icon name="skip-back" />
             </ToolbarButton>
             <ToolbarButton className="icon-button transport-button" onClick={handleRewindBar} isDisabled={!score} aria-label="Rewind" tooltip="Rewind 1 bar">
@@ -4925,7 +5206,7 @@ function App() {
             <ToolbarButton className="icon-button transport-button" onClick={handleForwardBar} isDisabled={!score} aria-label="Forward" tooltip="Forward 1 bar">
               <Icon name="fast-forward" />
             </ToolbarButton>
-            <ToolbarButton className="icon-button transport-button" onClick={handleStop} isDisabled={!score} aria-label="Stop" tooltip="Stop">
+            <ToolbarButton className="icon-button transport-button transport-stop-btn" onClick={handleStop} isDisabled={!score} aria-label="Stop" tooltip="Stop">
               <Icon name="stop" />
             </ToolbarButton>
             <ToolbarButton
@@ -4986,7 +5267,13 @@ function App() {
               </span>
             </ToolbarButton>
 
-            <div className={`song-title-block ${activeAlbumArt ? 'has-album-art' : ''}`}>
+            <button
+              type="button"
+              className={`song-title-block ${activeAlbumArt ? 'has-album-art' : ''}`}
+              onClick={handleSongTitleClick}
+              title={playlist.length > 0 ? `${songTitle} — ${songArtist} (click to open playlist)` : 'Open playlist'}
+              aria-label={`Open playlist. Current song: ${songTitle}`}
+            >
               {activeAlbumArt && (
                 <img
                   className="song-title-artwork"
@@ -5007,7 +5294,10 @@ function App() {
                 </strong>
                 <span>{songArtist}</span>
               </div>
-            </div>
+              <span className="song-title-chevron" aria-hidden="true">
+                <Icon name="chevron-down" />
+              </span>
+            </button>
 
             <ToolbarButton
               className="song-nav-button next-song"
@@ -5045,7 +5335,7 @@ function App() {
                 >
                   <img src={assetPath('music-icons/icons8-metronome-100.png')} alt="" width={100} height={100} decoding="async" />
                 </ToolbarButton>
-                Tempo
+                <span className="tempo-label-text">Tempo</span>
               </span>
               <input
                 className="tempo-slider"
@@ -5107,17 +5397,25 @@ function App() {
             </div>
 
             <ToolbarButton
-              className={`icon-button count-in-toggle-button ${showFretboard ? 'active' : ''}`}
+              className={`icon-button count-in-toggle-button toolbar-fretboard-btn ${showFretboard ? 'active' : ''}`}
               onClick={handleToggleFretboard}
               aria-pressed={showFretboard}
-              aria-label="Live fretboard"
-              tooltip={showFretboard ? 'Hide live fretboard (F)' : 'Show live fretboard (F)'}
+              aria-label={effectiveVisualizerMode === 'keyboard' ? 'Live keyboard' : 'Live fretboard'}
+              tooltip={
+                effectiveVisualizerMode === 'keyboard'
+                  ? showFretboard
+                    ? 'Hide live keyboard (F)'
+                    : 'Show live keyboard (F)'
+                  : showFretboard
+                    ? 'Hide live fretboard (F)'
+                    : 'Show live fretboard (F)'
+              }
             >
-              <Icon name="fretboard" />
+              <Icon name={effectiveVisualizerMode === 'keyboard' ? 'keyboard' : 'fretboard'} />
             </ToolbarButton>
 
             <ToolbarButton
-              className={`icon-button count-in-toggle-button ${isTunerDialogOpen ? 'active' : ''}`}
+              className={`icon-button count-in-toggle-button toolbar-tuner-btn ${isTunerDialogOpen ? 'active' : ''}`}
               onClick={() => setIsTunerDialogOpen(true)}
               aria-pressed={isTunerDialogOpen}
               aria-label="Chromatic tuner"
@@ -5130,14 +5428,14 @@ function App() {
               type="button"
               className={[
                 'practice-trigger-button',
-                isLoopEnabled || speedTrainer.enabled || globalTransposeSemitones !== 0 || masterVolumePercent < 100
-                  ? 'has-active-tools'
-                  : ''
+                hasActivePracticeTools ? 'has-active-tools' : '',
+                hasActiveMobilePracticeTools ? 'has-mobile-active-tools' : ''
               ].filter(Boolean).join(' ')}
-              title="Practice Studio: A–B Loop, Speed Trainer, Pitch Shift, Master Volume"
+              title="Practice Studio: Tempo, Metronome, A–B Loop, Speed Trainer, Pitch Shift, Master Volume"
               {...({ popovertarget: practicePopoverId } as Record<string, string>)}
             >
-              <span>Practice</span>
+              <span className="practice-desktop-label">Practice</span>
+              <span className="practice-tablet-bpm">{score ? `${Math.round(tempo)} BPM` : 'Practice'}</span>
               {speedTrainer.enabled && (
                 <em className="practice-badge">{speedTrainer.currentPercent}%</em>
               )}
@@ -5147,30 +5445,6 @@ function App() {
                 </em>
               )}
             </button>
-            <PracticePopover
-              popoverId={practicePopoverId}
-              scoreLoaded={Boolean(score)}
-              totalBars={score?.masterBars.length ?? 0}
-              currentBarIndex={currentBarIndex}
-              isLoopEnabled={isLoopEnabled}
-              loopBarRange={loopBarRange}
-              onToggleLoop={toggleLoop}
-              onSetLoopStartAtCurrent={setLoopStartAtCurrent}
-              onSetLoopEndAtCurrent={setLoopEndAtCurrent}
-              onLoopCurrentBar={loopCurrentBar}
-              onUpdateLoopBars={handleUpdateLoopBars}
-              onClearLoop={clearLoop}
-              speedTrainer={speedTrainer}
-              onUpdateSpeedTrainer={handleUpdateSpeedTrainer}
-              onRestartSpeedTrainer={restartSpeedTrainer}
-              masterVolumePercent={masterVolumePercent}
-              onMasterVolumeChange={handleMasterVolumeChange}
-              globalTransposeSemitones={globalTransposeSemitones}
-              onGlobalTransposeChange={handleGlobalTransposeChange}
-              showFretboard={showFretboard}
-              onToggleFretboard={handleToggleFretboard}
-              onOpenTuner={() => setIsTunerDialogOpen(true)}
-            />
           </div>
 
           <div className="zoom-controls" role="group" aria-label="Zoom controls">
@@ -5202,7 +5476,17 @@ function App() {
           </div>
 
           <div className="file-actions" role="group" aria-label="File and view actions">
-            <ToolbarButton className="ghost-button" onClick={loadDemo} tooltip={`Load built-in demo song (${DEMO_SONG_TITLE})`}>Demo</ToolbarButton>
+            <ToolbarButton
+              className={`icon-button toolbar-drawer-toggle inspector-drawer-toggle ${activeDrawer === 'right' ? 'active' : ''}`}
+              aria-label="Song inspector and playlist"
+              tooltip="Inspector, editing & playlist"
+              aria-expanded={activeDrawer === 'right'}
+              onClick={() => toggleDrawer('right')}
+            >
+              <Icon name="sliders" />
+              {hasSelection && <i className="drawer-toggle-dot" aria-hidden="true" />}
+            </ToolbarButton>
+            <ToolbarButton className="ghost-button toolbar-demo-btn" onClick={loadDemo} tooltip={`Load built-in demo song (${DEMO_SONG_TITLE})`}>Demo</ToolbarButton>
             <ToolbarButton
               className="ghost-button toolbar-new-song-button"
               onClick={() => setIsNewSongDialogOpen(true)}
@@ -5210,7 +5494,7 @@ function App() {
               aria-label="New blank song"
             >
               <Icon name="file-plus" />
-              New
+              <span>New</span>
             </ToolbarButton>
             <button
               type="button"
@@ -5229,32 +5513,17 @@ function App() {
               {...({ popovertarget: savePopoverId } as Record<string, string>)}
             >
               <Icon name="save" />
-              <span>Save</span>
+              <span className="save-trigger-label">Save</span>
               {score && hasUnsavedChanges && <i className="unsaved-dot" aria-hidden="true" />}
             </button>
-            <Suspense fallback={null}>
-              <SaveExportPopover
-                popoverId={savePopoverId}
-                scoreLoaded={Boolean(score)}
-                songTitle={songTitle}
-                hasUnsavedChanges={hasUnsavedChanges}
-                lastSavedAt={lastSavedAt}
-                exportNotice={exportNotice}
-                isSaving={isSaving}
-                onSaveGp={() => void handleSaveGp(false)}
-                onSaveGpAs={() => void handleSaveGp(true)}
-                onExportMidi={() => void handleExportMidi()}
-                onExportAlphaTex={() => void handleExportAlphaTex()}
-                onPrintPdf={handlePrintPdf}
-              />
-            </Suspense>
             <ToolbarButton
-              className="file-input-label"
+              className="file-input-label toolbar-load-btn"
               onClick={() => toolbarFileInputRef.current?.click()}
               tooltip={`Open a score file (${SUPPORTED_IMPORT_SUMMARY})`}
             >
               <img src={assetPath('music-icons/icons8-rhythm-100.png')} alt="" width={100} height={100} decoding="async" />
-              Load song
+              <span className="load-song-label">Load song</span>
+              <span className="load-song-short-label">Load</span>
             </ToolbarButton>
             <input
               ref={toolbarFileInputRef}
@@ -5280,12 +5549,280 @@ function App() {
             >
               <Icon name={isFullscreen ? 'fullscreen-exit' : 'fullscreen'} />
             </ToolbarButton>
+
+            <div className="toolbar-more-menu" ref={moreMenuRef}>
+              <ToolbarButton
+                className={`icon-button more-menu-trigger ${isMoreMenuOpen ? 'active' : ''}`}
+                aria-label="More actions and view tools"
+                tooltip="More tools & actions"
+                aria-expanded={isMoreMenuOpen}
+                onClick={() => setIsMoreMenuOpen(open => !open)}
+              >
+                <Icon name="more" />
+              </ToolbarButton>
+              {isMoreMenuOpen && (
+                <div className="more-menu-popover" role="menu" aria-label="More tools and actions">
+                  <div className="more-menu-section more-menu-zoom-section">
+                    <span className="more-menu-section-label">Zoom</span>
+                    <div className="more-menu-zoom-row">
+                      <button
+                        type="button"
+                        onClick={() => updateZoomPercent(zoom * 100 - 10)}
+                        aria-label="Zoom out"
+                      >
+                        <Icon name="minus" />
+                      </button>
+                      <button
+                        type="button"
+                        className="more-menu-zoom-reset"
+                        onClick={() => updateZoomPercent(100)}
+                        title="Reset zoom to 100%"
+                      >
+                        {Math.round(zoom * 100)}%
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateZoomPercent(zoom * 100 + 10)}
+                        aria-label="Zoom in"
+                      >
+                        <Icon name="plus" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="more-menu-section">
+                    <span className="more-menu-section-label">File</span>
+                    <div className="more-menu-grid">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="more-menu-primary-action"
+                        onClick={() => {
+                          setIsMoreMenuOpen(false);
+                          toolbarFileInputRef.current?.click();
+                        }}
+                      >
+                        <img src={assetPath('music-icons/icons8-rhythm-100.png')} alt="" width={16} height={16} decoding="async" />
+                        <span>Load song</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsMoreMenuOpen(false);
+                          setIsNewSongDialogOpen(true);
+                        }}
+                      >
+                        <Icon name="file-plus" />
+                        <span>New song</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsMoreMenuOpen(false);
+                          loadDemo();
+                        }}
+                      >
+                        <Icon name="play" />
+                        <span>Demo</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => openPopoverById(savePopoverId)}
+                      >
+                        <Icon name="save" />
+                        <span>Save / Export</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="more-menu-section more-menu-edit-section">
+                    <span className="more-menu-section-label">Playback &amp; History</span>
+                    <div className="more-menu-grid">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!historyMeta.undoLabel}
+                        onClick={() => handleUndo()}
+                      >
+                        <Icon name="undo" />
+                        <span>Undo</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!historyMeta.redoLabel}
+                        onClick={() => handleRedo()}
+                      >
+                        <Icon name="redo" />
+                        <span>Redo</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!score}
+                        onClick={() => {
+                          seekToSongStart();
+                          setIsMoreMenuOpen(false);
+                        }}
+                      >
+                        <Icon name="skip-back" />
+                        <span>To start</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={isMetronomeEnabled ? 'active' : ''}
+                        onClick={toggleMetronome}
+                      >
+                        <Icon name="metronome" />
+                        <span>Metronome</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="more-menu-section">
+                    <span className="more-menu-section-label">Tools &amp; View</span>
+                    <div className="more-menu-grid">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={showFretboard ? 'active' : ''}
+                        onClick={() => {
+                          handleToggleFretboard();
+                          setIsMoreMenuOpen(false);
+                        }}
+                      >
+                        <Icon name={effectiveVisualizerMode === 'keyboard' ? 'keyboard' : 'fretboard'} />
+                        <span>{effectiveVisualizerMode === 'keyboard' ? 'Keyboard' : 'Fretboard'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={isTunerDialogOpen ? 'active' : ''}
+                        onClick={() => {
+                          setIsMoreMenuOpen(false);
+                          setIsTunerDialogOpen(true);
+                        }}
+                      >
+                        <Icon name="tuner" />
+                        <span>Tuner</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={toggleThemeMode}
+                      >
+                        <Icon name={themeMode === 'dark' ? 'sun' : 'moon'} />
+                        <span>{themeMode === 'dark' ? 'Light theme' : 'Dark theme'}</span>
+                      </button>
+                      {canFullscreen && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            toggleFullscreen();
+                            setIsMoreMenuOpen(false);
+                          }}
+                        >
+                          <Icon name={isFullscreen ? 'fullscreen-exit' : 'fullscreen'} />
+                          <span>{isFullscreen ? 'Exit full' : 'Fullscreen'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="more-menu-mobile-footer">
+                    <span>
+                      Made by{' '}
+                      <a href="http://sebastianungureanu.com/" target="_blank" rel="noreferrer">
+                        Sebastian Ungureanu
+                      </a>
+                    </span>
+                    <a
+                      href="https://github.com/sebastian-ungureanu/tabengine"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      GitHub
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
+
+          <PracticePopover
+            popoverId={practicePopoverId}
+            scoreLoaded={Boolean(score)}
+            totalBars={score?.masterBars.length ?? 0}
+            currentBarIndex={currentBarIndex}
+            isLoopEnabled={isLoopEnabled}
+            loopBarRange={loopBarRange}
+            onToggleLoop={toggleLoop}
+            onSetLoopStartAtCurrent={setLoopStartAtCurrent}
+            onSetLoopEndAtCurrent={setLoopEndAtCurrent}
+            onLoopCurrentBar={loopCurrentBar}
+            onUpdateLoopBars={handleUpdateLoopBars}
+            onClearLoop={clearLoop}
+            speedTrainer={speedTrainer}
+            onUpdateSpeedTrainer={handleUpdateSpeedTrainer}
+            onRestartSpeedTrainer={restartSpeedTrainer}
+            masterVolumePercent={masterVolumePercent}
+            onMasterVolumeChange={handleMasterVolumeChange}
+            globalTransposeSemitones={globalTransposeSemitones}
+            onGlobalTransposeChange={handleGlobalTransposeChange}
+            showFretboard={showFretboard}
+            visualizerLabel={effectiveVisualizerMode === 'keyboard' ? 'Live Visual Keyboard' : 'Live Visual Fretboard'}
+            onToggleFretboard={handleToggleFretboard}
+            onOpenTuner={() => setIsTunerDialogOpen(true)}
+            tempo={tempo}
+            onUpdateTempo={updateTempo}
+            onResetTempo={resetTempo}
+            isMetronomeEnabled={isMetronomeEnabled}
+            onToggleMetronome={toggleMetronome}
+            isCountInEnabled={isCountInEnabled}
+            onToggleCountIn={toggleCountIn}
+          />
+          <Suspense fallback={null}>
+            <SaveExportPopover
+              popoverId={savePopoverId}
+              scoreLoaded={Boolean(score)}
+              songTitle={songTitle}
+              hasUnsavedChanges={hasUnsavedChanges}
+              lastSavedAt={lastSavedAt}
+              exportNotice={exportNotice}
+              isSaving={isSaving}
+              onSaveGp={() => void handleSaveGp(false)}
+              onSaveGpAs={() => void handleSaveGp(true)}
+              onExportMidi={() => void handleExportMidi()}
+              onExportAlphaTex={() => void handleExportAlphaTex()}
+              onPrintPdf={handlePrintPdf}
+            />
+          </Suspense>
         </header>
 
         <div className={`app-view-shell ${appView !== 'main' ? 'hidden-view' : ''}`}>
-          <div className="workspace-layout">
-            <aside className="left-panel">
+          <div className={`workspace-layout ${activeDrawer !== 'none' ? `has-drawer-${activeDrawer}` : ''}`}>
+            <div
+              className={`mobile-drawer-backdrop ${activeDrawer !== 'none' ? 'visible' : ''}`}
+              onClick={() => setActiveDrawer('none')}
+              aria-hidden="true"
+            />
+            <aside className={`left-panel ${activeDrawer === 'left' ? 'drawer-open' : ''}`}>
+              <div className="mobile-drawer-header">
+                <strong>Tracks &amp; Score</strong>
+                <button
+                  type="button"
+                  className="icon-button mobile-drawer-close"
+                  onClick={() => setActiveDrawer('none')}
+                  aria-label="Close tracks panel"
+                >
+                  <Icon name="close" />
+                </button>
+              </div>
               <div className="panel-tabs">
                 <button className={leftPanelTab === 'tabs' ? 'active' : ''} type="button" onClick={() => setLeftPanelTab('tabs')}>Tabs</button>
                 <button className={leftPanelTab === 'chords' ? 'active' : ''} type="button" onClick={() => setLeftPanelTab('chords')}>Chords</button>
@@ -5331,7 +5868,7 @@ function App() {
                         </label>
                       )}
                       <label className="notation-toggle">
-                        <span>Live fretboard</span>
+                        <span>{effectiveVisualizerMode === 'keyboard' ? 'Live keyboard' : 'Live fretboard'}</span>
                         <input
                           type="checkbox"
                           checked={showFretboard}
@@ -5549,7 +6086,12 @@ function App() {
                             key={chord.name}
                             onClick={() => {
                               const firstOccurrence = songChords.find(item => item.name === chord.name);
-                              if (firstOccurrence) onSeek(firstOccurrence.tick);
+                              if (firstOccurrence) {
+                                onSeek(firstOccurrence.tick);
+                                if (window.innerWidth <= 1024) {
+                                  setActiveDrawer('none');
+                                }
+                              }
                             }}
                           >
                             <div className="chord-diagram-card-top">
@@ -5570,7 +6112,12 @@ function App() {
                             className="chord-progression-item"
                             type="button"
                             key={chord.id}
-                            onClick={() => onSeek(chord.tick)}
+                            onClick={() => {
+                              onSeek(chord.tick);
+                              if (window.innerWidth <= 1024) {
+                                setActiveDrawer('none');
+                              }
+                            }}
                           >
                             <span>Bar {chord.barNumber}</span>
                             <strong>{chord.name}</strong>
@@ -5742,26 +6289,109 @@ function App() {
                   onError={handleEditorError}
                 />
                 </div>
+                {score && hasSelection && activeDrawer === 'none' && (
+                  <div className="mobile-selection-pill" role="region" aria-label="Selected note actions">
+                    <span className="mobile-selection-pill-label">{mobileSelectionLabel}</span>
+                    <button
+                      type="button"
+                      className="mobile-selection-pill-edit"
+                      onClick={() => toggleDrawer('right', { rightTab: 'song', expandSection: 'edit-note' })}
+                    >
+                      Edit
+                    </button>
+                    {historyMeta.undoLabel && (
+                      <button
+                        type="button"
+                        className="icon-button mobile-selection-pill-icon"
+                        onClick={handleUndo}
+                        aria-label="Undo"
+                      >
+                        <Icon name="undo" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="icon-button mobile-selection-pill-icon"
+                      onClick={() => selectTabCell(null, null, null)}
+                      aria-label="Clear selection"
+                    >
+                      <Icon name="close" />
+                    </button>
+                  </div>
+                )}
               </div>
               {showFretboard && (
                 <Suspense fallback={null}>
-                  <FretboardView
-                    ref={fretboardRef}
-                    track={selectedTrack}
-                    selectedBeat={selectedBeatModel}
-                    selectedString={selectedTabCell?.string ?? null}
-                    currentBarIndex={currentBarIndex}
-                    scoreEditRevision={scoreEditRevision}
-                    trackNameRevision={trackNameRevision}
-                    globalTransposeSemitones={globalTransposeSemitones}
-                    onFretClick={handleFretboardClick}
-                    onClose={handleCloseFretboard}
-                  />
+                  {effectiveVisualizerMode === 'keyboard' ? (
+                    <KeyboardView
+                      ref={keyboardRef}
+                      track={selectedTrack}
+                      selectedBeat={selectedBeatModel}
+                      currentBarIndex={currentBarIndex}
+                      scoreEditRevision={scoreEditRevision}
+                      trackNameRevision={trackNameRevision}
+                      globalTransposeSemitones={globalTransposeSemitones}
+                      onKeyClick={handleKeyboardKeyClick}
+                      onSwitchMode={handleSwitchVisualizerMode}
+                      onClose={handleCloseFretboard}
+                    />
+                  ) : (
+                    <FretboardView
+                      ref={fretboardRef}
+                      track={selectedTrack}
+                      selectedBeat={selectedBeatModel}
+                      selectedString={selectedTabCell?.string ?? null}
+                      currentBarIndex={currentBarIndex}
+                      scoreEditRevision={scoreEditRevision}
+                      trackNameRevision={trackNameRevision}
+                      globalTransposeSemitones={globalTransposeSemitones}
+                      onFretClick={handleFretboardClick}
+                      onSwitchMode={handleSwitchVisualizerMode}
+                      onClose={handleCloseFretboard}
+                    />
+                  )}
                 </Suspense>
               )}
             </section>
 
-            <aside className="right-panel">
+            <aside className={`right-panel ${activeDrawer === 'right' ? 'drawer-open' : ''}`}>
+              <div className="mobile-drawer-header">
+                <strong>{rightPanelTab === 'playlist' ? 'Songs & Playlist' : 'Inspector & Edit'}</strong>
+                <div className="mobile-drawer-header-actions">
+                  {rightPanelTab === 'song' && (
+                    <>
+                      <button
+                        type="button"
+                        className="icon-button mobile-drawer-action"
+                        disabled={!historyMeta.undoLabel}
+                        onClick={handleUndo}
+                        aria-label="Undo"
+                        title={historyMeta.undoLabel ? `Undo: ${historyMeta.undoLabel}` : 'Nothing to undo'}
+                      >
+                        <Icon name="undo" />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-button mobile-drawer-action"
+                        disabled={!historyMeta.redoLabel}
+                        onClick={handleRedo}
+                        aria-label="Redo"
+                        title={historyMeta.redoLabel ? `Redo: ${historyMeta.redoLabel}` : 'Nothing to redo'}
+                      >
+                        <Icon name="redo" />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="icon-button mobile-drawer-close"
+                    onClick={() => setActiveDrawer('none')}
+                    aria-label="Close inspector panel"
+                  >
+                    <Icon name="close" />
+                  </button>
+                </div>
+              </div>
               <div className="inspector-tabs">
                 <button className={rightPanelTab === 'song' ? 'active' : ''} type="button" onClick={() => setRightPanelTab('song')}>
                   <img src={assetPath('music-icons/icons8-music-heart-100.png')} alt="" width={100} height={100} decoding="async" />
@@ -6381,6 +7011,26 @@ function App() {
               {rightPanelTab === 'playlist' && (
                 <section className="panel-section playlist-section">
                   <h2>Playlist</h2>
+                  {playlist.length > 1 && (
+                    <div className="playlist-quick-nav" role="group" aria-label="Switch song">
+                      <button
+                        type="button"
+                        disabled={!previousPlaylistSong}
+                        onClick={() => previousPlaylistSong && switchPlaylistSong(previousPlaylistSong)}
+                      >
+                        <Icon name="song-prev" />
+                        <span>Previous</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!nextPlaylistSong}
+                        onClick={() => nextPlaylistSong && switchPlaylistSong(nextPlaylistSong)}
+                      >
+                        <span>Next</span>
+                        <Icon name="song-next" />
+                      </button>
+                    </div>
+                  )}
                   {playlist.length > 0 ? (
                     <div className="playlist-list">
                       {playlist.map((song, index) => {
@@ -6505,12 +7155,154 @@ function App() {
             isLoopEnabled={isLoopEnabled}
             onLoopBarRangeChange={handleLoopBarRangeChange}
             onToggleLoop={toggleLoop}
+            isCollapsed={isTimelineCollapsed}
+            onToggleCollapsed={() => setIsTimelineCollapsed(collapsed => !collapsed)}
           />
+
+          <div className="mobile-bottom-dock" role="region" aria-label="Mobile playback and navigation">
+            <div className="mobile-transport-bar" role="group" aria-label="Playback controls">
+              <button
+                type="button"
+                className="icon-button mobile-transport-btn"
+                disabled={!score}
+                onClick={handleRewindBar}
+                aria-label="Rewind 1 bar"
+              >
+                <Icon name="rewind" />
+              </button>
+              <button
+                type="button"
+                className="mobile-play-btn"
+                disabled={!score}
+                onClick={handlePlayPause}
+                aria-label={isPlaying ? 'Pause' : 'Play'}
+              >
+                <Icon name={isPlaying ? 'pause' : 'play'} />
+              </button>
+              <button
+                type="button"
+                className="icon-button mobile-transport-btn"
+                disabled={!score}
+                onClick={handleForwardBar}
+                aria-label="Forward 1 bar"
+              >
+                <Icon name="fast-forward" />
+              </button>
+              <button
+                type="button"
+                className="icon-button mobile-transport-btn mobile-stop-btn"
+                disabled={!score}
+                onClick={handleStop}
+                aria-label="Stop"
+              >
+                <Icon name="stop" />
+              </button>
+              <button
+                type="button"
+                className={`icon-button mobile-transport-btn mobile-loop-btn ${isLoopEnabled ? 'active' : ''}`}
+                disabled={!score}
+                aria-pressed={isLoopEnabled}
+                onClick={toggleLoop}
+                aria-label="Loop playback"
+              >
+                <Icon name="loop" />
+              </button>
+              <div className="mobile-time-readout" aria-label="Playback time">
+                <span ref={mobileCurrentTimeSpanRef}>0:00</span>
+                <span>/</span>
+                <span ref={mobileEndTimeSpanRef}>0:00</span>
+              </div>
+              <button
+                type="button"
+                className={`mobile-bpm-chip ${isMetronomeEnabled || isCountInEnabled ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveDrawer('none');
+                  setIsMoreMenuOpen(false);
+                }}
+                aria-label={`Tempo ${score ? Math.round(tempo) : 120} BPM, open Practice Studio`}
+                {...({ popovertarget: practicePopoverId } as Record<string, string>)}
+              >
+                <strong>{score ? Math.round(tempo) : '—'}</strong>
+                <span>BPM</span>
+              </button>
+            </div>
+
+            <nav className="mobile-nav-bar" aria-label="Workspace panels">
+              <button
+                type="button"
+                className={`mobile-nav-tab ${activeDrawer === 'left' ? 'active' : ''}`}
+                aria-pressed={activeDrawer === 'left'}
+                onClick={() => toggleDrawer('left')}
+              >
+                <Icon name="tracks" />
+                <span>Tracks</span>
+              </button>
+              <button
+                type="button"
+                className={`mobile-nav-tab ${activeDrawer === 'right' && rightPanelTab === 'song' ? 'active' : ''}`}
+                aria-pressed={activeDrawer === 'right' && rightPanelTab === 'song'}
+                onClick={() => toggleDrawer('right', { rightTab: 'song' })}
+              >
+                <span className="mobile-nav-icon-wrap">
+                  <Icon name="sliders" />
+                  {hasSelection && <i className="mobile-nav-dot" aria-hidden="true" />}
+                </span>
+                <span>Edit</span>
+              </button>
+              <button
+                type="button"
+                className={`mobile-nav-tab ${!isTimelineCollapsed ? 'active' : ''}`}
+                aria-pressed={!isTimelineCollapsed}
+                onClick={() => {
+                  setActiveDrawer('none');
+                  setIsTimelineCollapsed(collapsed => !collapsed);
+                }}
+              >
+                <Icon name="timeline" />
+                <span>Timeline</span>
+              </button>
+              <button
+                type="button"
+                className={`mobile-nav-tab ${hasActiveMobilePracticeTools ? 'has-indicator' : ''}`}
+                onClick={() => {
+                  setActiveDrawer('none');
+                  setIsMoreMenuOpen(false);
+                }}
+                {...({ popovertarget: practicePopoverId } as Record<string, string>)}
+              >
+                <span className="mobile-nav-icon-wrap">
+                  <Icon name="metronome" />
+                  {hasActiveMobilePracticeTools && <i className="mobile-nav-dot" aria-hidden="true" />}
+                </span>
+                <span>Practice</span>
+              </button>
+              <button
+                type="button"
+                className={`mobile-nav-tab ${activeDrawer === 'right' && rightPanelTab === 'playlist' ? 'active' : ''}`}
+                aria-pressed={activeDrawer === 'right' && rightPanelTab === 'playlist'}
+                onClick={() => toggleDrawer('right', { rightTab: 'playlist' })}
+              >
+                <span className="mobile-nav-icon-wrap">
+                  <Icon name="playlist" />
+                  {playlist.length > 0 && <em className="mobile-nav-count">{playlist.length}</em>}
+                </span>
+                <span>Songs</span>
+              </button>
+            </nav>
+          </div>
         </div>
 
         {appView === 'preferences' && (
           <section className="preferences-view">
             <div className="preferences-header">
+              <button
+                type="button"
+                className="preferences-back-button"
+                onClick={() => switchAppView('main')}
+              >
+                <Icon name="arrow-left" />
+                Back to Tab Engine
+              </button>
               <span>Tab Engine</span>
               <h1>Preferences</h1>
             </div>
@@ -6548,7 +7340,7 @@ function App() {
                   </label>
                 )}
                 <label className="preference-row">
-                  <span>Live fretboard</span>
+                  <span>Live fretboard / keyboard</span>
                   <input
                     type="checkbox"
                     checked={showFretboard}

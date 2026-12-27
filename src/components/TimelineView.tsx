@@ -81,6 +81,8 @@ interface TimelineViewProps {
     isLoopEnabled?: boolean;
     onLoopBarRangeChange?: (range: { startBar: number; endBar: number } | null, enableLoop?: boolean) => void;
     onToggleLoop?: () => void;
+    isCollapsed?: boolean;
+    onToggleCollapsed?: () => void;
 }
 
 const MIN_TIMELINE_TRACK_HEIGHT = 34;
@@ -513,7 +515,8 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
     initialTick = 0, onSeek, timelineMode, onTimelineModeChange,
     snapToBarStart, onSnapToBarStartChange, selectionMode, onSelectionModeChange,
     trackSettings, onTrackSettingsChange, onRenameTrack, onRequestDeleteTrack,
-    loopBarRange = null, isLoopEnabled = false, onLoopBarRangeChange, onToggleLoop
+    loopBarRange = null, isLoopEnabled = false, onLoopBarRangeChange, onToggleLoop,
+    isCollapsed = false, onToggleCollapsed
 }, ref) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const tracksRef = useRef<HTMLDivElement>(null);
@@ -575,7 +578,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
         }
     }, []);
 
-    const handleResizeMouseMove = useCallback((e: MouseEvent) => {
+    const handleResizePointerMove = useCallback((e: PointerEvent) => {
         if (activeResizeModeRef.current === 'height') {
             const newHeight = window.innerHeight - e.clientY;
             if (newHeight > 100 && newHeight < window.innerHeight * 0.7) {
@@ -610,26 +613,28 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
         activeResizeModeRef.current = mode;
         document.body.style.cursor = mode === 'height' ? 'ns-resize' : 'ew-resize';
 
-        const onMouseUp = () => {
+        const onPointerEnd = () => {
             stopResize();
-            window.removeEventListener('mousemove', handleResizeMouseMove);
-            window.removeEventListener('mouseup', onMouseUp);
+            window.removeEventListener('pointermove', handleResizePointerMove);
+            window.removeEventListener('pointerup', onPointerEnd);
+            window.removeEventListener('pointercancel', onPointerEnd);
         };
 
-        window.addEventListener('mousemove', handleResizeMouseMove);
-        window.addEventListener('mouseup', onMouseUp);
-    }, [handleResizeMouseMove, stopResize]);
+        window.addEventListener('pointermove', handleResizePointerMove);
+        window.addEventListener('pointerup', onPointerEnd);
+        window.addEventListener('pointercancel', onPointerEnd);
+    }, [handleResizePointerMove, stopResize]);
 
     useEffect(() => {
         return () => {
             stopResize();
-            window.removeEventListener('mousemove', handleResizeMouseMove);
+            window.removeEventListener('pointermove', handleResizePointerMove);
             if (playheadRafRef.current !== null) {
                 window.cancelAnimationFrame(playheadRafRef.current);
                 playheadRafRef.current = null;
             }
         };
-    }, [handleResizeMouseMove, stopResize]);
+    }, [handleResizePointerMove, stopResize]);
 
     useEffect(() => {
         if (editingTrackIndex === null) return;
@@ -834,7 +839,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
         if (tracksEl) observer.observe(tracksEl);
         if (playheadLayerEl) observer.observe(playheadLayerEl);
         return () => observer.disconnect();
-    }, [score, timelineTracks.length, height, trackInfoWidth, baseTimelineData.totalTicks, writePlayheadTransform]);
+    }, [score, timelineTracks.length, height, trackInfoWidth, isCollapsed, baseTimelineData.totalTicks, writePlayheadTransform]);
 
     const rulerMarks = useMemo(() => {
         const { totalBars } = baseTimelineData;
@@ -892,7 +897,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
     void trackNameRevision;
 
     if (!score) return (
-        <div className="timeline-container" style={{ height: `${height}px` }}>
+        <div className={`timeline-container ${isCollapsed ? 'collapsed' : ''}`} style={isCollapsed ? undefined : { height: `${height}px` }}>
             <div className="timeline-header">
                 <div className="timeline-tabs">
                     <button
@@ -910,8 +915,26 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                         Timeline
                     </button>
                 </div>
+                <div className="timeline-meta">
+                    {onToggleCollapsed && (
+                        <button
+                            type="button"
+                            className="timeline-collapse-button"
+                            onClick={onToggleCollapsed}
+                            aria-expanded={!isCollapsed}
+                            aria-label={isCollapsed ? 'Expand timeline' : 'Collapse timeline'}
+                            title={isCollapsed ? 'Expand timeline' : 'Collapse timeline'}
+                        >
+                            <svg viewBox="0 0 16 16" aria-hidden="true">
+                                <path d={isCollapsed ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'} />
+                            </svg>
+                        </button>
+                    )}
+                </div>
             </div>
-            <div className="timeline-empty-state">Load a file to see the timeline</div>
+            {!isCollapsed && (
+                <div className="timeline-empty-state">Load a file to see the timeline</div>
+            )}
         </div>
     );
 
@@ -957,8 +980,8 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
         onSeek(Math.floor(barSnapTicks[clickedBarIndex] ?? clickedTick), trackIndex);
     };
 
-    const handleRulerMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
-        if (event.button !== 0 || !rulerGridRef.current || totalTicks <= 0 || !onLoopBarRangeChange) return;
+    const handleRulerPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+        if ((event.pointerType === 'mouse' && event.button !== 0) || !rulerGridRef.current || totalTicks <= 0 || !onLoopBarRangeChange) return;
         event.preventDefault();
 
         const resolveBarAtClientX = (clientX: number) => {
@@ -973,7 +996,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
         let lastSentStart = -1;
         let lastSentEnd = -1;
 
-        const onMove = (moveEvent: MouseEvent) => {
+        const onMove = (moveEvent: PointerEvent) => {
             const currentBar = resolveBarAtClientX(moveEvent.clientX);
             if (currentBar !== anchorBar) {
                 didDrag = true;
@@ -989,9 +1012,10 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
             }
         };
 
-        const onUp = (upEvent: MouseEvent) => {
-            window.removeEventListener('mousemove', onMove);
-            window.removeEventListener('mouseup', onUp);
+        const onEnd = (upEvent: PointerEvent) => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onEnd);
+            window.removeEventListener('pointercancel', onEnd);
             const endBar = resolveBarAtClientX(upEvent.clientX);
             if (!didDrag) {
                 if (upEvent.shiftKey) {
@@ -1014,8 +1038,9 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
             }
         };
 
-        window.addEventListener('mousemove', onMove);
-        window.addEventListener('mouseup', onUp);
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onEnd);
+        window.addEventListener('pointercancel', onEnd);
     };
 
     const loopOverlayBounds = (() => {
@@ -1059,28 +1084,32 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
 
     return (
         <div
-            className="timeline-container"
+            className={`timeline-container ${isCollapsed ? 'collapsed' : ''}`}
             ref={containerRef}
             style={{
-                height: `${height}px`,
+                ...(isCollapsed ? {} : { height: `${height}px` }),
                 '--timeline-label-width': `${trackInfoWidth}px`
             } as React.CSSProperties}
         >
-            <div
-                className="timeline-resizer"
-                onMouseDown={(event) => {
-                    event.preventDefault();
-                    startResize('height');
-                }}
-            />
-            <div
-                className="timeline-column-resizer"
-                onMouseDown={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    startResize('column');
-                }}
-            />
+            {!isCollapsed && (
+                <>
+                    <div
+                        className="timeline-resizer"
+                        onPointerDown={(event) => {
+                            event.preventDefault();
+                            startResize('height');
+                        }}
+                    />
+                    <div
+                        className="timeline-column-resizer"
+                        onPointerDown={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            startResize('column');
+                        }}
+                    />
+                </>
+            )}
             <div className="timeline-header">
                 <div className="timeline-tabs">
                     <button
@@ -1158,14 +1187,30 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                     <span ref={barNumberRef}>Bar 1</span>
                     <span>{totalBars} bars</span>
                     <span ref={timeSigRef}>{initialTimeSignature}</span>
+                    {onToggleCollapsed && (
+                        <button
+                            type="button"
+                            className="timeline-collapse-button"
+                            onClick={onToggleCollapsed}
+                            aria-expanded={!isCollapsed}
+                            aria-label={isCollapsed ? 'Expand timeline' : 'Collapse timeline'}
+                            title={isCollapsed ? 'Expand timeline' : 'Collapse timeline'}
+                        >
+                            <svg viewBox="0 0 16 16" aria-hidden="true">
+                                <path d={isCollapsed ? 'M4 10l4-4 4 4' : 'M4 6l4 4 4-4'} />
+                            </svg>
+                        </button>
+                    )}
                 </div>
             </div>
+            {!isCollapsed && (
+            <>
             <div className="timeline-ruler">
                 <div className="timeline-ruler-spacer" />
                 <div
                     ref={rulerGridRef}
                     className="timeline-ruler-grid"
-                    onMouseDown={handleRulerMouseDown}
+                    onPointerDown={handleRulerPointerDown}
                     title="Click to seek, or drag across bars to set A–B loop range"
                 >
                     <TimelineBarGrid
@@ -1337,6 +1382,8 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                     );
                 })}
             </div>
+            </>
+            )}
         </div>
     );
 }));

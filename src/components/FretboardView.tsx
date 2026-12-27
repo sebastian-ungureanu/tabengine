@@ -2,6 +2,8 @@ import React, { forwardRef, memo, useCallback, useImperativeHandle, useMemo, use
 import * as alphaTab from '@coderline/alphatab';
 import { getInstrumentCategory, INSTRUMENT_COLORS } from '../utils/instruments';
 
+import type { VisualizerMode } from './KeyboardView';
+
 export interface FretboardMarker {
   /** alphaTab 1-based string index: 1 = lowest-pitched string (bottom), stringCount = highest-pitched string (top) */
   string: number;
@@ -24,6 +26,7 @@ export interface FretboardViewProps {
   trackNameRevision: number;
   globalTransposeSemitones?: number;
   onFretClick?: (alphaTabString: number, fret: number) => void;
+  onSwitchMode?: (mode: VisualizerMode) => void;
   onClose?: () => void;
 }
 
@@ -157,6 +160,7 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
   trackNameRevision,
   globalTransposeSemitones = 0,
   onFretClick,
+  onSwitchMode,
   onClose
 }, ref) => {
   const [playbackMarkers, setPlaybackMarkers] = useState<FretboardMarker[]>([]);
@@ -379,6 +383,26 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
           )}
         </div>
         <div className="fretboard-actions">
+          {onSwitchMode && (
+            <div className="visualizer-switcher" role="group" aria-label="Visualizer instrument view">
+              <button
+                type="button"
+                className="fretboard-mode-btn active"
+                aria-pressed={true}
+                onClick={() => onSwitchMode('fretboard')}
+              >
+                Fretboard
+              </button>
+              <button
+                type="button"
+                className="fretboard-mode-btn"
+                aria-pressed={false}
+                onClick={() => onSwitchMode('keyboard')}
+              >
+                Piano
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className={`fretboard-mode-btn ${showNoteNames ? 'active' : ''}`}
