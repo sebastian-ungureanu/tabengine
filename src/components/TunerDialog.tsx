@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type * as alphaTab from '@coderline/alphatab';
+import { StudioSelect, type StudioSelectOption } from './StudioSelect';
 import {
   detectPitchYin,
   findClosestStringTarget,
@@ -18,6 +19,11 @@ export interface TunerDialogProps {
 }
 
 const REFERENCE_A4_OPTIONS = [432, 440, 442, 444] as const;
+
+const REFERENCE_A4_SELECT_OPTIONS: readonly StudioSelectOption[] = REFERENCE_A4_OPTIONS.map(hz => ({
+  value: String(hz),
+  label: `${hz} Hz`
+}));
 const DEFAULT_GUITAR_TUNING_LOW_TO_HIGH = [40, 45, 50, 55, 59, 64]; // E2 A2 D3 G3 B3 E4
 const MEDIAN_WINDOW_SIZE = 5;
 
@@ -321,15 +327,16 @@ export const TunerDialog = memo(({
         </div>
         <div className="tuner-ref-control">
           <label htmlFor={`${uid}-a4`}>A4</label>
-          <select
+          <StudioSelect
             id={`${uid}-a4`}
+            size="compact"
+            align="right"
+            minMenuWidth={92}
             value={String(referenceA4)}
-            onChange={(e) => setReferenceA4(parseInt(e.target.value, 10) || 440)}
-          >
-            {REFERENCE_A4_OPTIONS.map(hz => (
-              <option key={hz} value={String(hz)}>{hz} Hz</option>
-            ))}
-          </select>
+            ariaLabel="A4 reference pitch"
+            options={REFERENCE_A4_SELECT_OPTIONS}
+            onChange={(next) => setReferenceA4(parseInt(next, 10) || 440)}
+          />
         </div>
       </div>
 

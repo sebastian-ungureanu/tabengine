@@ -1,6 +1,7 @@
-import { memo, useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import InstrumentIcon from './InstrumentIcon';
+import { StudioSelect, type StudioSelectGroup, type StudioSelectOption } from './StudioSelect';
 import type { BlankScoreOptions } from '../utils/createBlankScore';
 import {
   DEFAULT_TRACK_INSTRUMENT_ID,
@@ -28,6 +29,27 @@ const TIME_SIG_PRESETS: ReadonlyArray<{ num: number; den: number; label: string 
 
 const DENOMINATOR_OPTIONS = [2, 4, 8, 16] as const;
 
+const BEAT_COUNT_OPTIONS: readonly StudioSelectOption[] = Array.from({ length: 16 }, (_, i) => ({
+  value: String(i + 1),
+  label: String(i + 1)
+}));
+
+const DENOMINATOR_SELECT_OPTIONS: readonly StudioSelectOption[] = DENOMINATOR_OPTIONS.map(d => ({
+  value: String(d),
+  label: String(d)
+}));
+
+const STARTER_INSTRUMENT_GROUPS: readonly StudioSelectGroup[] = TRACK_INSTRUMENT_GROUPS.map(
+  ({ group, instruments }) => ({
+    label: group,
+    options: instruments.map(instrument => ({
+      value: instrument.id,
+      label: instrument.label,
+      description: instrument.summary
+    }))
+  })
+);
+
 export const NewSongDialog = memo(({
   isOpen,
   defaultInstrumentId = DEFAULT_TRACK_INSTRUMENT_ID,
@@ -52,6 +74,14 @@ export const NewSongDialog = memo(({
   const selectedPreset =
     getTrackInstrumentPresetById(instrumentId) ??
     getTrackInstrumentPresetById(DEFAULT_TRACK_INSTRUMENT_ID)!;
+
+  const keySignatureSelectOptions = useMemo<StudioSelectOption[]>(() => (
+    KEY_SIGNATURE_OPTIONS.map(opt => ({
+      value: String(opt.value),
+      label: keySignatureType === alphaTab.model.KeySignatureType.Minor ? opt.minorLabel : opt.majorLabel,
+      description: opt.signsLabel
+    }))
+  ), [keySignatureType]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -190,43 +220,41 @@ export const NewSongDialog = memo(({
           </div>
           <div className="time-sig-custom-row">
             <label htmlFor={`${uid}-ts-num`}>Beats</label>
-            <select
+            <StudioSelect
               id={`${uid}-ts-num`}
+              size="compact"
+              minMenuWidth={72}
               value={String(timeSigNum)}
-              onChange={(e) => setTimeSigNum(parseInt(e.target.value, 10) || 4)}
-            >
-              {Array.from({ length: 16 }, (_, i) => i + 1).map(n => (
-                <option key={n} value={String(n)}>{n}</option>
-              ))}
-            </select>
+              ariaLabel="Beats per bar"
+              options={BEAT_COUNT_OPTIONS}
+              onChange={(next) => setTimeSigNum(parseInt(next, 10) || 4)}
+            />
             <span aria-hidden="true">/</span>
             <label htmlFor={`${uid}-ts-den`} className="visually-hidden">Beat note value</label>
-            <select
+            <StudioSelect
               id={`${uid}-ts-den`}
+              size="compact"
+              minMenuWidth={72}
               value={String(timeSigDen)}
-              onChange={(e) => setTimeSigDen(parseInt(e.target.value, 10) || 4)}
-            >
-              {DENOMINATOR_OPTIONS.map(d => (
-                <option key={d} value={String(d)}>{d}</option>
-              ))}
-            </select>
+              ariaLabel="Beat note value"
+              options={DENOMINATOR_SELECT_OPTIONS}
+              onChange={(next) => setTimeSigDen(parseInt(next, 10) || 4)}
+            />
           </div>
         </div>
 
         <div className="add-track-field">
           <label htmlFor={`${uid}-key-sig`}>Key Signature</label>
           <div className="key-sig-row">
-            <select
+            <StudioSelect
               id={`${uid}-key-sig`}
+              size="compact"
+              minMenuWidth={190}
               value={String(keySignature)}
-              onChange={(e) => setKeySignature(parseInt(e.target.value, 10) as alphaTab.model.KeySignature)}
-            >
-              {KEY_SIGNATURE_OPTIONS.map(opt => (
-                <option key={opt.value} value={String(opt.value)}>
-                  {keySignatureType === alphaTab.model.KeySignatureType.Minor ? opt.minorLabel : opt.majorLabel} ({opt.signsLabel})
-                </option>
-              ))}
-            </select>
+              ariaLabel="Key signature"
+              options={keySignatureSelectOptions}
+              onChange={(next) => setKeySignature(parseInt(next, 10) as alphaTab.model.KeySignature)}
+            />
             <div className="key-mode-toggle" role="group" aria-label="Key mode">
               <button
                 type="button"
@@ -257,24 +285,17 @@ export const NewSongDialog = memo(({
         </div>
 
         <div className="new-song-grid">
-          <label className="add-track-field" htmlFor={`${uid}-instrument`}>
-            <span>Starter Instrument</span>
-            <select
+          <div className="add-track-field">
+            <label htmlFor={`${uid}-instrument`}>Starter Instrument</label>
+            <StudioSelect
               id={`${uid}-instrument`}
               value={instrumentId}
-              onChange={(e) => handleInstrumentChange(e.target.value)}
-            >
-              {TRACK_INSTRUMENT_GROUPS.map(({ group, instruments }) => (
-                <optgroup label={group} key={group}>
-                  {instruments.map(instrument => (
-                    <option value={instrument.id} key={instrument.id}>
-                      {instrument.label}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
+              ariaLabel="Starter Instrument"
+              minMenuWidth={240}
+              groups={STARTER_INSTRUMENT_GROUPS}
+              onChange={handleInstrumentChange}
+            />
+          </div>
           <label className="add-track-field" htmlFor={`${uid}-track-name`}>
             <span>Track Name</span>
             <input

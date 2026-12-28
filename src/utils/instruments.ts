@@ -577,6 +577,57 @@ export const getInstrumentCategory = (track: alphaTab.model.Track | null | undef
   return category;
 };
 
+export type InstrumentVisualizerMode = 'fretboard' | 'keyboard' | 'drums';
+
+const FRETTED_OTHER_NAME_RE = /\b(banjo|ukulele|uke|mandolin|sitar|lute|bouzouki|balalaika|oud|shamisen|koto)\b/i;
+
+export const getVisualizerModeForTrack = (
+  track: alphaTab.model.Track | null | undefined
+): InstrumentVisualizerMode => {
+  if (!track) return 'fretboard';
+
+  const primaryStaff = track.staves[0] ?? null;
+  if (track.isPercussion || primaryStaff?.isPercussion) {
+    return 'drums';
+  }
+
+  const category = getInstrumentCategory(track);
+  switch (category) {
+    case 'Percussion':
+      return 'drums';
+    case 'Acoustic guitar':
+    case 'Electric guitar':
+    case 'Bass':
+      return 'fretboard';
+    case 'Piano':
+    case 'Strings':
+    case 'Woodwind':
+    case 'Vocals':
+      return 'keyboard';
+    case 'Others':
+    default: {
+      if (primaryStaff && !primaryStaff.isStringed) {
+        return 'keyboard';
+      }
+      const program = track.playbackInfo.program;
+      if (
+        isProgramInRange(program, 104, 107) ||
+        FRETTED_OTHER_NAME_RE.test(track.name)
+      ) {
+        return 'fretboard';
+      }
+      if (
+        isProgramInRange(program, 8, 15) ||
+        isProgramInRange(program, 56, 63) ||
+        isProgramInRange(program, 80, 103)
+      ) {
+        return 'keyboard';
+      }
+      return primaryStaff?.isStringed ? 'fretboard' : 'keyboard';
+    }
+  }
+};
+
 const createDefaultTuning = (stringCount: number): alphaTab.model.Tuning => {
   const defaultTuning = alphaTab.model.Tuning.getDefaultTuningFor(stringCount);
   if (defaultTuning) {

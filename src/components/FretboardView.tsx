@@ -2,8 +2,6 @@ import React, { forwardRef, memo, useCallback, useImperativeHandle, useMemo, use
 import * as alphaTab from '@coderline/alphatab';
 import { getInstrumentCategory, INSTRUMENT_COLORS } from '../utils/instruments';
 
-import type { VisualizerMode } from './KeyboardView';
-
 export interface FretboardMarker {
   /** alphaTab 1-based string index: 1 = lowest-pitched string (bottom), stringCount = highest-pitched string (top) */
   string: number;
@@ -26,7 +24,6 @@ export interface FretboardViewProps {
   trackNameRevision: number;
   globalTransposeSemitones?: number;
   onFretClick?: (alphaTabString: number, fret: number) => void;
-  onSwitchMode?: (mode: VisualizerMode) => void;
   onClose?: () => void;
 }
 
@@ -136,7 +133,6 @@ FretboardInlaysLayer.displayName = 'FretboardInlaysLayer';
 
 interface PrecomputedFretCell {
   fret: number;
-  fretLabel: string;
   pitchName: string;
   ariaLabel: string;
   lookupKey: string;
@@ -160,13 +156,11 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
   trackNameRevision,
   globalTransposeSemitones = 0,
   onFretClick,
-  onSwitchMode,
   onClose
 }, ref) => {
   const [playbackMarkers, setPlaybackMarkers] = useState<FretboardMarker[]>([]);
   const [playbackBarMarkers, setPlaybackBarMarkers] = useState<FretboardMarker[]>([]);
   const [hasPlaybackContext, setHasPlaybackContext] = useState(false);
-  const [showNoteNames, setShowNoteNames] = useState(true);
 
   const staff = track?.staves[0] ?? null;
   const isPercussion = Boolean(track?.isPercussion || staff?.isPercussion);
@@ -198,7 +192,6 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
         const fullPitchName = formatMidiNoteName(soundingMidi, true);
         return {
           fret,
-          fretLabel: String(fret),
           pitchName,
           ariaLabel: `String ${lineIndex + 1} fret ${fret} (${fullPitchName})`,
           lookupKey: `${alphaTabString}:${fret}`
@@ -383,34 +376,6 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
           )}
         </div>
         <div className="fretboard-actions">
-          {onSwitchMode && (
-            <div className="visualizer-switcher" role="group" aria-label="Visualizer instrument view">
-              <button
-                type="button"
-                className="fretboard-mode-btn active"
-                aria-pressed={true}
-                onClick={() => onSwitchMode('fretboard')}
-              >
-                Fretboard
-              </button>
-              <button
-                type="button"
-                className="fretboard-mode-btn"
-                aria-pressed={false}
-                onClick={() => onSwitchMode('keyboard')}
-              >
-                Piano
-              </button>
-            </div>
-          )}
-          <button
-            type="button"
-            className={`fretboard-mode-btn ${showNoteNames ? 'active' : ''}`}
-            aria-pressed={showNoteNames}
-            onClick={() => setShowNoteNames(v => !v)}
-          >
-            {showNoteNames ? 'Notes' : 'Frets'}
-          </button>
           {onClose && (
             <button
               type="button"
@@ -428,7 +393,7 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
         <div className="fretboard-empty">Load a song to inspect the live fretboard.</div>
       ) : isPercussion ? (
         <div className="fretboard-empty">
-          Percussion track selected — switch to a guitar or bass track to view the fretboard, or select a beat to edit drum hits in the Song inspector.
+          Percussion track selected — switch to a melodic track to view the live fretboard or keyboard, or select a beat to edit drum hits in the Song inspector.
         </div>
       ) : (
         <div className="fretboard-scroll">
@@ -480,7 +445,7 @@ const FretboardView = memo(forwardRef<FretboardViewRef, FretboardViewProps>(({
                         >
                           {marker && (
                             <span className="fretboard-note-dot">
-                              {marker.isDead ? 'X' : showNoteNames ? cell.pitchName : cell.fretLabel}
+                              {marker.isDead ? 'X' : cell.pitchName}
                             </span>
                           )}
                         </button>

@@ -1,6 +1,7 @@
 import { memo, useEffect, useId, useMemo, useState } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import type { BarDurationValidation } from '../utils/barValidation';
+import { StudioSelect, type StudioSelectOption } from './StudioSelect';
 import {
   getBarTempoAutomationValue,
   KEY_SIGNATURE_OPTIONS,
@@ -47,6 +48,25 @@ const TIME_SIG_PRESETS: ReadonlyArray<{ num: number; den: number; label: string 
 ];
 
 const DENOMINATOR_OPTIONS = [2, 4, 8, 16] as const;
+
+const BEAT_COUNT_OPTIONS: readonly StudioSelectOption[] = Array.from({ length: 16 }, (_, i) => ({
+  value: String(i + 1),
+  label: String(i + 1)
+}));
+
+const DENOMINATOR_SELECT_OPTIONS: readonly StudioSelectOption[] = DENOMINATOR_OPTIONS.map(d => ({
+  value: String(d),
+  label: String(d)
+}));
+
+const REPEAT_COUNT_OPTIONS: readonly StudioSelectOption[] = [
+  { value: '0', label: 'End: Off' },
+  { value: '2', label: ':| 2× Repeat' },
+  { value: '3', label: ':| 3× Repeat' },
+  { value: '4', label: ':| 4× Repeat' },
+  { value: '6', label: ':| 6× Repeat' },
+  { value: '8', label: ':| 8× Repeat' }
+];
 
 export const BarEditorSection = memo(({
   score,
@@ -101,6 +121,14 @@ export const BarEditorSection = memo(({
     }
     return indices;
   }, [barValidations]);
+
+  const keySignatureSelectOptions = useMemo<StudioSelectOption[]>(() => (
+    KEY_SIGNATURE_OPTIONS.map(opt => ({
+      value: String(opt.value),
+      label: currentKeyType === alphaTab.model.KeySignatureType.Minor ? opt.minorLabel : opt.majorLabel,
+      description: opt.signsLabel
+    }))
+  ), [currentKeyType]);
 
   const jumpToNextInvalidBar = () => {
     if (invalidBarIndices.length === 0) return;
@@ -265,26 +293,26 @@ export const BarEditorSection = memo(({
         </div>
         <div className="time-sig-custom-row">
           <label htmlFor={`${uid}-ts-num`}>Beats</label>
-          <select
+          <StudioSelect
             id={`${uid}-ts-num`}
+            size="compact"
+            minMenuWidth={72}
             value={String(currentNum)}
-            onChange={(e) => onChangeTimeSignature(parseInt(e.target.value, 10) || 4, currentDen)}
-          >
-            {Array.from({ length: 16 }, (_, i) => i + 1).map(n => (
-              <option key={n} value={String(n)}>{n}</option>
-            ))}
-          </select>
+            ariaLabel="Beats per bar"
+            options={BEAT_COUNT_OPTIONS}
+            onChange={(next) => onChangeTimeSignature(parseInt(next, 10) || 4, currentDen)}
+          />
           <span aria-hidden="true">/</span>
           <label htmlFor={`${uid}-ts-den`} className="visually-hidden">Note value</label>
-          <select
+          <StudioSelect
             id={`${uid}-ts-den`}
+            size="compact"
+            minMenuWidth={72}
             value={String(currentDen)}
-            onChange={(e) => onChangeTimeSignature(currentNum, parseInt(e.target.value, 10) || 4)}
-          >
-            {DENOMINATOR_OPTIONS.map(d => (
-              <option key={d} value={String(d)}>{d}</option>
-            ))}
-          </select>
+            ariaLabel="Beat note value"
+            options={DENOMINATOR_SELECT_OPTIONS}
+            onChange={(next) => onChangeTimeSignature(currentNum, parseInt(next, 10) || 4)}
+          />
         </div>
       </div>
 
@@ -292,22 +320,20 @@ export const BarEditorSection = memo(({
       <div className="edit-subsection">
         <label className="edit-subsection-label" htmlFor={`${uid}-key-sig`}>Key Signature</label>
         <div className="key-sig-row">
-          <select
+          <StudioSelect
             id={`${uid}-key-sig`}
+            size="compact"
+            minMenuWidth={184}
             value={String(currentKey)}
-            onChange={(e) =>
+            ariaLabel="Key signature"
+            options={keySignatureSelectOptions}
+            onChange={(next) =>
               onChangeKeySignature(
-                parseInt(e.target.value, 10) as alphaTab.model.KeySignature,
+                parseInt(next, 10) as alphaTab.model.KeySignature,
                 currentKeyType
               )
             }
-          >
-            {KEY_SIGNATURE_OPTIONS.map(opt => (
-              <option key={opt.value} value={String(opt.value)}>
-                {currentKeyType === alphaTab.model.KeySignatureType.Minor ? opt.minorLabel : opt.majorLabel} ({opt.signsLabel})
-              </option>
-            ))}
-          </select>
+          />
           <div className="key-mode-toggle" role="group" aria-label="Key mode">
             <button
               type="button"
@@ -444,18 +470,15 @@ export const BarEditorSection = memo(({
             |: Start
           </button>
           <label htmlFor={`${uid}-repeat-end`} className="visually-hidden">Repeat end count</label>
-          <select
+          <StudioSelect
             id={`${uid}-repeat-end`}
+            size="compact"
+            minMenuWidth={136}
             value={String(repeatCount)}
-            onChange={(e) => onChangeBarRepeats({ repeatCount: parseInt(e.target.value, 10) || 0 })}
-          >
-            <option value="0">End: Off</option>
-            <option value="2">:| 2× Repeat</option>
-            <option value="3">:| 3× Repeat</option>
-            <option value="4">:| 4× Repeat</option>
-            <option value="6">:| 6× Repeat</option>
-            <option value="8">:| 8× Repeat</option>
-          </select>
+            ariaLabel="Repeat end count"
+            options={REPEAT_COUNT_OPTIONS}
+            onChange={(next) => onChangeBarRepeats({ repeatCount: parseInt(next, 10) || 0 })}
+          />
         </div>
         <div className="alt-endings-row" role="group" aria-label="Alternate endings">
           {[1, 2, 3, 4].map(num => {

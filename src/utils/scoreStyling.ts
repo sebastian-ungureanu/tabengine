@@ -131,11 +131,15 @@ export const applyModernScoreLayout = (
   if (layoutMode === 'horizontal') {
     display.layoutMode = alphaTab.LayoutMode.Horizontal;
     display.padding = [24, 20, 36, 20];
+    // alphaTab's HorizontalScreenLayout omits system.topPadding when painting partials
+    // (`paintPartial(..., system.y)`), while buildBoundingsLookup includes it.
+    // Keeping firstSystemPaddingTop at 0 keeps rendered staves and boundsLookup aligned.
+    display.firstSystemPaddingTop = 0;
   } else {
     display.layoutMode = alphaTab.LayoutMode.Page;
     display.padding = [36, 32, 36, 36];
+    display.firstSystemPaddingTop = 10;
   }
-  display.firstSystemPaddingTop = 10;
   display.systemPaddingTop = 14;
   display.systemPaddingBottom = 16;
   display.lastSystemPaddingBottom = 12;

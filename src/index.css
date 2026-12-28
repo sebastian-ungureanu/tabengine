@@ -58,10 +58,10 @@
   --font-logo: 'Poppins', var(--font-ui);
   --font-ui: 'Geist', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   --font-info: 'Geist Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  --bg-color: #1e1e1e;
-  --sidebar-bg: #252526;
-  --toolbar-bg: #333333;
-  --text-color: #cccccc;
+  --bg-color: #0d1017;
+  --sidebar-bg: #161b25;
+  --toolbar-bg: #161b25;
+  --text-color: #d6deec;
   --accent-color: #7c3aed;
   --accent-color-strong: #8b5cf6;
   --accent-color-soft: rgba(124, 58, 237, 0.18);
@@ -70,8 +70,24 @@
   --playhead-note-highlight: #dc2626;
   --playhead-glow: rgba(255, 0, 0, 0.45);
   --playhead-bar-bg: rgba(255, 0, 0, 0.14);
-  --border-color: #3c3c3c;
-  --hover-bg: #2a2d2e;
+  --border-color: rgba(255, 255, 255, 0.075);
+  --hover-bg: #242c3d;
+
+  /* Modular Studio Surface & Elevation Tokens */
+  --studio-canvas: #0d1017;
+  --studio-surface-1: #161b25;
+  --studio-surface-2: #1c2230;
+  --studio-surface-3: #242c3e;
+  --studio-well: #10141d;
+  --studio-border: rgba(255, 255, 255, 0.07);
+  --studio-border-strong: rgba(255, 255, 255, 0.13);
+  --studio-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.055);
+  --studio-shadow: 0 12px 30px rgba(4, 7, 14, 0.34);
+  --studio-shadow-soft: 0 4px 14px rgba(4, 7, 14, 0.24);
+  --studio-radius-panel: 14px;
+  --studio-radius-card: 11px;
+  --studio-radius-control: 8px;
+  --studio-gap: 8px;
 }
 
 html, body, #root {
@@ -80,12 +96,14 @@ html, body, #root {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  background-color: #1e1e1e;
-  color: #cccccc;
+  background-color: var(--studio-canvas);
+  color: var(--text-color);
   font-family: var(--font-ui);
   font-feature-settings: "kern", "liga", "calt";
   font-synthesis-weight: none;
   font-synthesis-style: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
   -webkit-text-size-adjust: 100%;
 }

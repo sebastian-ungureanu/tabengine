@@ -5,6 +5,26 @@ export type PersistedThemeMode = 'dark' | 'light';
 export type PersistedDefaultTrackType = 'guitar' | 'bass' | 'drums';
 export type PersistedTimelineMode = 'bars' | 'timeline';
 export type PersistedSelectionMode = 'single' | 'multi';
+export type PersistedLeftPanelTab = 'tabs' | 'chords' | 'lyrics';
+export type PersistedRightPanelTab = 'song' | 'playlist';
+export type PersistedSidebarSectionId =
+  | 'display'
+  | 'info'
+  | 'instrument'
+  | 'bar'
+  | 'edit-note'
+  | 'expression'
+  | 'technique';
+
+export const VALID_SIDEBAR_SECTION_IDS: readonly PersistedSidebarSectionId[] = [
+  'display',
+  'info',
+  'instrument',
+  'bar',
+  'edit-note',
+  'expression',
+  'technique'
+];
 
 export interface PersistedUserPreferences {
   version: 1;
@@ -21,6 +41,13 @@ export interface PersistedUserPreferences {
   selectionMode: PersistedSelectionMode;
   masterVolumePercent: number;
   zoom: number;
+  isLeftPanelCollapsed: boolean;
+  isRightPanelCollapsed: boolean;
+  isTimelineCollapsed: boolean;
+  hasPanelLayoutPreference: boolean;
+  leftPanelTab: PersistedLeftPanelTab;
+  rightPanelTab: PersistedRightPanelTab;
+  collapsedSidebarSections: Partial<Record<PersistedSidebarSectionId, boolean>>;
 }
 
 export const DEFAULT_USER_PREFERENCES: PersistedUserPreferences = {
@@ -34,10 +61,20 @@ export const DEFAULT_USER_PREFERENCES: PersistedUserPreferences = {
   showFretboard: false,
   defaultTrackType: 'guitar',
   timelineMode: 'bars',
-  snapToBarStart: false,
+  snapToBarStart: true,
   selectionMode: 'single',
   masterVolumePercent: 100,
-  zoom: 1
+  zoom: 1,
+  isLeftPanelCollapsed: true,
+  isRightPanelCollapsed: true,
+  isTimelineCollapsed: true,
+  hasPanelLayoutPreference: false,
+  leftPanelTab: 'tabs',
+  rightPanelTab: 'song',
+  collapsedSidebarSections: {
+    bar: true,
+    expression: true
+  }
 };
 
 const PREFERENCES_STORAGE_KEY = 'tabengine:preferences:v1';
@@ -68,6 +105,34 @@ export const loadUserPreferences = (): PersistedUserPreferences => {
       showTablature = true;
     }
 
+    const collapsedSidebarSections: Partial<Record<PersistedSidebarSectionId, boolean>> = {
+      ...DEFAULT_USER_PREFERENCES.collapsedSidebarSections
+    };
+    if (
+      parsed.collapsedSidebarSections &&
+      typeof parsed.collapsedSidebarSections === 'object'
+    ) {
+      const rawSections = parsed.collapsedSidebarSections as Record<string, unknown>;
+      for (const sectionId of VALID_SIDEBAR_SECTION_IDS) {
+        if (typeof rawSections[sectionId] === 'boolean') {
+          collapsedSidebarSections[sectionId] = rawSections[sectionId] as boolean;
+        }
+      }
+    }
+
+    const hasCustomizedSidebarSections = VALID_SIDEBAR_SECTION_IDS.some(
+      sectionId =>
+        Boolean(collapsedSidebarSections[sectionId]) !==
+        Boolean(DEFAULT_USER_PREFERENCES.collapsedSidebarSections[sectionId])
+    );
+    const hasPanelLayoutPreference =
+      typeof parsed.hasPanelLayoutPreference === 'boolean'
+        ? parsed.hasPanelLayoutPreference
+        : parsed.isLeftPanelCollapsed === false ||
+          parsed.isRightPanelCollapsed === false ||
+          parsed.isTimelineCollapsed === false ||
+          hasCustomizedSidebarSections;
+
     return {
       version: 1,
       themeMode: parsed.themeMode === 'light' ? 'light' : 'dark',
@@ -96,7 +161,26 @@ export const loadUserPreferences = (): PersistedUserPreferences => {
       masterVolumePercent: Math.round(
         clampNumber(parsed.masterVolumePercent, 0, 100, DEFAULT_USER_PREFERENCES.masterVolumePercent)
       ),
-      zoom: clampNumber(parsed.zoom, 0.5, 3, DEFAULT_USER_PREFERENCES.zoom)
+      zoom: clampNumber(parsed.zoom, 0.5, 3, DEFAULT_USER_PREFERENCES.zoom),
+      isLeftPanelCollapsed:
+        hasPanelLayoutPreference && typeof parsed.isLeftPanelCollapsed === 'boolean'
+          ? parsed.isLeftPanelCollapsed
+          : DEFAULT_USER_PREFERENCES.isLeftPanelCollapsed,
+      isRightPanelCollapsed:
+        hasPanelLayoutPreference && typeof parsed.isRightPanelCollapsed === 'boolean'
+          ? parsed.isRightPanelCollapsed
+          : DEFAULT_USER_PREFERENCES.isRightPanelCollapsed,
+      isTimelineCollapsed:
+        hasPanelLayoutPreference && typeof parsed.isTimelineCollapsed === 'boolean'
+          ? parsed.isTimelineCollapsed
+          : DEFAULT_USER_PREFERENCES.isTimelineCollapsed,
+      hasPanelLayoutPreference,
+      leftPanelTab:
+        parsed.leftPanelTab === 'chords' || parsed.leftPanelTab === 'lyrics'
+          ? parsed.leftPanelTab
+          : 'tabs',
+      rightPanelTab: parsed.rightPanelTab === 'playlist' ? 'playlist' : 'song',
+      collapsedSidebarSections
     };
   } catch {
     return DEFAULT_USER_PREFERENCES;

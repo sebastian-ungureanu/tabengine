@@ -1,4 +1,25 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { StudioSelect, type StudioSelectOption } from './StudioSelect';
+
+const TRAINER_START_OPTIONS: readonly StudioSelectOption[] = [40, 50, 60, 70, 75, 80, 85, 90, 100].map(pct => ({
+  value: String(pct),
+  label: `${pct}%`
+}));
+
+const TRAINER_TARGET_OPTIONS: readonly StudioSelectOption[] = [75, 85, 90, 95, 100, 105, 110, 120, 125, 150].map(pct => ({
+  value: String(pct),
+  label: `${pct}%`
+}));
+
+const TRAINER_STEP_OPTIONS: readonly StudioSelectOption[] = [2, 5, 10, 15].map(pct => ({
+  value: String(pct),
+  label: `+${pct}%`
+}));
+
+const TRAINER_REPS_OPTIONS: readonly StudioSelectOption[] = [1, 2, 3, 4].map(reps => ({
+  value: String(reps),
+  label: `${reps}× loop`
+}));
 
 export interface SpeedTrainerState {
   enabled: boolean;
@@ -91,15 +112,14 @@ export const PracticePopover = memo(({
     return () => el.removeEventListener('toggle', handleToggle);
   }, []);
 
-  const barOptions = useMemo(() => {
-    if (!isOpen || !scoreLoaded || totalBars <= 0) return null;
+  const barOptions = useMemo<StudioSelectOption[]>(() => {
+    if (!isOpen || !scoreLoaded || totalBars <= 0) return [];
     return Array.from({ length: totalBars }, (_, i) => {
       const barNum = i + 1;
-      return (
-        <option key={barNum} value={String(barNum)}>
-          Bar {barNum}
-        </option>
-      );
+      return {
+        value: String(barNum),
+        label: `Bar ${barNum}`
+      };
     });
   }, [isOpen, scoreLoaded, totalBars]);
 
@@ -144,6 +164,7 @@ export const PracticePopover = memo(({
               step="1"
               disabled={!scoreLoaded}
               value={Math.round(tempo) || 120}
+              style={{ '--slider-pct': `${Math.max(0, Math.min(100, (((Math.round(tempo) || 120) - 30) / 210) * 100))}%` } as React.CSSProperties}
               onChange={(e) => onUpdateTempo(parseInt(e.target.value, 10) || 120)}
             />
             <button
@@ -197,6 +218,7 @@ export const PracticePopover = memo(({
               max="100"
               step="1"
               value={masterVolumePercent}
+              style={{ '--slider-pct': `${Math.max(0, Math.min(100, masterVolumePercent))}%` } as React.CSSProperties}
               onChange={(e) => onMasterVolumeChange(parseInt(e.target.value, 10) || 0)}
             />
             <button
@@ -318,29 +340,34 @@ export const PracticePopover = memo(({
         {scoreLoaded && totalBars > 0 && isOpen && (
           <div className="practice-bar-bounds-row">
             <label htmlFor={`${uid}-loop-start`}>From</label>
-            <select
+            <StudioSelect
               id={`${uid}-loop-start`}
+              size="compact"
+              minMenuWidth={104}
               value={String(startBar1)}
-              onChange={(e) => {
-                const nextStart = (parseInt(e.target.value, 10) || 1) - 1;
+              ariaLabel="Loop start bar"
+              options={barOptions}
+              onChange={(next) => {
+                const nextStart = (parseInt(next, 10) || 1) - 1;
                 const curEnd = loopBarRange ? loopBarRange.endBar : totalBars - 1;
                 onUpdateLoopBars(nextStart, Math.max(nextStart, curEnd));
               }}
-            >
-              {barOptions}
-            </select>
+            />
             <label htmlFor={`${uid}-loop-end`}>To</label>
-            <select
+            <StudioSelect
               id={`${uid}-loop-end`}
+              size="compact"
+              minMenuWidth={104}
+              align="right"
               value={String(endBar1)}
-              onChange={(e) => {
-                const nextEnd = (parseInt(e.target.value, 10) || 1) - 1;
+              ariaLabel="Loop end bar"
+              options={barOptions}
+              onChange={(next) => {
+                const nextEnd = (parseInt(next, 10) || 1) - 1;
                 const curStart = loopBarRange ? loopBarRange.startBar : 0;
                 onUpdateLoopBars(Math.min(curStart, nextEnd), nextEnd);
               }}
-            >
-              {barOptions}
-            </select>
+            />
           </div>
         )}
       </div>
@@ -361,70 +388,71 @@ export const PracticePopover = memo(({
         <div className="speed-trainer-grid">
           <div className="trainer-select-cell">
             <label htmlFor={`${uid}-tr-start`}>Start</label>
-            <select
+            <StudioSelect
               id={`${uid}-tr-start`}
+              size="compact"
+              minMenuWidth={92}
               value={String(speedTrainer.startPercent)}
               disabled={!scoreLoaded}
-              onChange={(e) => {
-                const start = parseInt(e.target.value, 10) || 70;
+              ariaLabel="Speed trainer start percentage"
+              options={TRAINER_START_OPTIONS}
+              onChange={(next) => {
+                const start = parseInt(next, 10) || 70;
                 onUpdateSpeedTrainer({
                   startPercent: start,
                   targetPercent: Math.max(start, speedTrainer.targetPercent)
                 });
               }}
-            >
-              {[40, 50, 60, 70, 75, 80, 85, 90, 100].map(pct => (
-                <option key={pct} value={String(pct)}>{pct}%</option>
-              ))}
-            </select>
+            />
           </div>
 
           <div className="trainer-select-cell">
             <label htmlFor={`${uid}-tr-target`}>Target</label>
-            <select
+            <StudioSelect
               id={`${uid}-tr-target`}
+              size="compact"
+              minMenuWidth={92}
               value={String(speedTrainer.targetPercent)}
               disabled={!scoreLoaded}
-              onChange={(e) => {
-                const target = parseInt(e.target.value, 10) || 100;
+              ariaLabel="Speed trainer target percentage"
+              options={TRAINER_TARGET_OPTIONS}
+              onChange={(next) => {
+                const target = parseInt(next, 10) || 100;
                 onUpdateSpeedTrainer({
                   targetPercent: target,
                   startPercent: Math.min(speedTrainer.startPercent, target)
                 });
               }}
-            >
-              {[75, 85, 90, 95, 100, 105, 110, 120, 125, 150].map(pct => (
-                <option key={pct} value={String(pct)}>{pct}%</option>
-              ))}
-            </select>
+            />
           </div>
 
           <div className="trainer-select-cell">
             <label htmlFor={`${uid}-tr-step`}>Step</label>
-            <select
+            <StudioSelect
               id={`${uid}-tr-step`}
+              size="compact"
+              minMenuWidth={92}
               value={String(speedTrainer.stepPercent)}
               disabled={!scoreLoaded}
-              onChange={(e) => onUpdateSpeedTrainer({ stepPercent: parseInt(e.target.value, 10) || 5 })}
-            >
-              {[2, 5, 10, 15].map(pct => (
-                <option key={pct} value={String(pct)}>+{pct}%</option>
-              ))}
-            </select>
+              ariaLabel="Speed trainer step percentage"
+              options={TRAINER_STEP_OPTIONS}
+              onChange={(next) => onUpdateSpeedTrainer({ stepPercent: parseInt(next, 10) || 5 })}
+            />
           </div>
 
           <div className="trainer-select-cell">
             <label htmlFor={`${uid}-tr-reps`}>Every</label>
-            <select
+            <StudioSelect
               id={`${uid}-tr-reps`}
+              size="compact"
+              minMenuWidth={102}
+              align="right"
               value={String(speedTrainer.loopsPerStep)}
               disabled={!scoreLoaded}
-              onChange={(e) => onUpdateSpeedTrainer({ loopsPerStep: parseInt(e.target.value, 10) || 2 })}
-            >
-              {[1, 2, 3, 4].map(reps => (
-                <option key={reps} value={String(reps)}>{reps}× loop</option>
-              ))}
-            </select>
+              ariaLabel="Speed trainer loops per step"
+              options={TRAINER_REPS_OPTIONS}
+              onChange={(next) => onUpdateSpeedTrainer({ loopsPerStep: parseInt(next, 10) || 2 })}
+            />
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 import { memo, useId, useMemo } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import { DYNAMIC_OPTIONS, WHAMMY_PRESETS } from '../utils/scoreEditing';
+import { StudioSelect, type StudioSelectOption } from './StudioSelect';
 
 export interface BeatExpressionSnapshot {
   isStringed: boolean;
@@ -41,6 +42,11 @@ const WHAMMY_STEP_OPTIONS: ReadonlyArray<{ value: number; label: string }> = [
   { value: 2, label: '+½' },
   { value: 4, label: '+1' }
 ];
+
+const WHAMMY_STEP_SELECT_OPTIONS: readonly StudioSelectOption[] = WHAMMY_STEP_OPTIONS.map(opt => ({
+  value: String(opt.value),
+  label: opt.label
+}));
 
 const BRUSH_OPTIONS: ReadonlyArray<{ type: alphaTab.model.BrushType; label: string; title: string }> = [
   { type: alphaTab.model.BrushType.None, label: 'Off', title: 'No brush or arpeggio' },
@@ -342,20 +348,19 @@ export const BeatExpressionEditor = memo(({
               </svg>
               <div className="bend-point-controls">
                 {sampledWhammy.map((pt, idx) => (
-                  <label key={`wctl-${pt.offset}`} className="bend-point-select" htmlFor={`${uid}-w-${idx}`}>
-                    <span>{Math.round((pt.offset / 60) * 100)}%</span>
-                    <select
+                  <div key={`wctl-${pt.offset}`} className="bend-point-select">
+                    <label htmlFor={`${uid}-w-${idx}`}>{Math.round((pt.offset / 60) * 100)}%</label>
+                    <StudioSelect
                       id={`${uid}-w-${idx}`}
+                      size="compact"
+                      className="studio-select-mini"
+                      minMenuWidth={78}
                       value={String(pt.value)}
-                      onChange={(e) => handleWhammyColumnChange(idx, parseInt(e.target.value, 10) || 0)}
-                    >
-                      {WHAMMY_STEP_OPTIONS.map(opt => (
-                        <option key={opt.value} value={String(opt.value)}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      ariaLabel={`Whammy point ${idx + 1} pitch`}
+                      options={WHAMMY_STEP_SELECT_OPTIONS}
+                      onChange={(next) => handleWhammyColumnChange(idx, parseInt(next, 10) || 0)}
+                    />
+                  </div>
                 ))}
               </div>
             </div>

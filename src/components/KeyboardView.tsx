@@ -3,7 +3,7 @@ import * as alphaTab from '@coderline/alphatab';
 import { getInstrumentCategory, INSTRUMENT_COLORS } from '../utils/instruments';
 import { midiToFrequency } from '../utils/pitchDetection';
 
-export type VisualizerMode = 'fretboard' | 'keyboard';
+export type VisualizerMode = 'fretboard' | 'keyboard' | 'drums';
 type KeyboardRangeId = '49' | '61' | '88';
 
 export interface KeyboardMarker {
@@ -24,7 +24,6 @@ export interface KeyboardViewProps {
   trackNameRevision: number;
   globalTransposeSemitones?: number;
   onKeyClick?: (midi: number) => void;
-  onSwitchMode?: (mode: VisualizerMode) => void;
   onClose?: () => void;
 }
 
@@ -94,7 +93,6 @@ const KeyboardView = memo(forwardRef<KeyboardViewRef, KeyboardViewProps>(({
   trackNameRevision,
   globalTransposeSemitones = 0,
   onKeyClick,
-  onSwitchMode,
   onClose
 }, ref) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -344,7 +342,6 @@ const KeyboardView = memo(forwardRef<KeyboardViewRef, KeyboardViewProps>(({
           {track && (
             <span className="fretboard-track-badge">
               {track.name}
-              {isNativeStringed ? ' · Piano projection' : ''}
               {globalTransposeSemitones !== 0
                 ? ` · Pitch ${globalTransposeSemitones > 0 ? `+${globalTransposeSemitones}` : globalTransposeSemitones} st`
                 : ''}
@@ -359,26 +356,6 @@ const KeyboardView = memo(forwardRef<KeyboardViewRef, KeyboardViewProps>(({
           )}
         </div>
         <div className="fretboard-actions">
-          {onSwitchMode && (
-            <div className="visualizer-switcher" role="group" aria-label="Visualizer instrument view">
-              <button
-                type="button"
-                className="fretboard-mode-btn"
-                aria-pressed={false}
-                onClick={() => onSwitchMode('fretboard')}
-              >
-                Fretboard
-              </button>
-              <button
-                type="button"
-                className="fretboard-mode-btn active"
-                aria-pressed={true}
-                onClick={() => onSwitchMode('keyboard')}
-              >
-                Piano
-              </button>
-            </div>
-          )}
           <div className="visualizer-switcher" role="group" aria-label="Keyboard key count">
             {(['49', '61', '88'] as const).map(id => (
               <button

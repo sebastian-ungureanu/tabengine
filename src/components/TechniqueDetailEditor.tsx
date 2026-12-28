@@ -1,6 +1,17 @@
 import { memo, useId, useMemo } from 'react';
 import * as alphaTab from '@coderline/alphatab';
 import { BEND_PRESETS } from '../utils/scoreEditing';
+import { StudioSelect, type StudioSelectOption } from './StudioSelect';
+
+const BEND_POINT_SELECT_OPTIONS: readonly StudioSelectOption[] = [
+  { value: '0', label: '0' },
+  { value: '1', label: '¼' },
+  { value: '2', label: '½' },
+  { value: '3', label: '¾' },
+  { value: '4', label: '1' },
+  { value: '6', label: '1½' },
+  { value: '8', label: '2' }
+];
 
 export interface NoteDetailSnapshot {
   isStringed: boolean;
@@ -275,22 +286,21 @@ export const TechniqueDetailEditor = memo(({
 
             <div className="bend-sliders-row" role="group" aria-label="Bend curve time points">
               {sampledBendColumns.map((pt, idx) => (
-                <label className="bend-point-control" key={pt.offset}>
-                  <span>{idx === 0 ? 'Start' : idx === 2 ? 'Mid' : idx === 4 ? 'End' : `${Math.round((pt.offset / 60) * 100)}%`}</span>
-                  <select
+                <div className="bend-point-control" key={pt.offset}>
+                  <label htmlFor={`${uid}-bp-${idx}`}>
+                    {idx === 0 ? 'Start' : idx === 2 ? 'Mid' : idx === 4 ? 'End' : `${Math.round((pt.offset / 60) * 100)}%`}
+                  </label>
+                  <StudioSelect
+                    id={`${uid}-bp-${idx}`}
+                    size="compact"
+                    className="studio-select-mini"
+                    minMenuWidth={72}
                     value={String(pt.value)}
-                    onChange={(e) => handleCurveColumnChange(idx, parseInt(e.target.value, 10) || 0)}
-                    aria-label={`Bend point ${idx + 1} pitch`}
-                  >
-                    <option value="0">0</option>
-                    <option value="1">¼</option>
-                    <option value="2">½</option>
-                    <option value="3">¾</option>
-                    <option value="4">1</option>
-                    <option value="6">1½</option>
-                    <option value="8">2</option>
-                  </select>
-                </label>
+                    ariaLabel={`Bend point ${idx + 1} pitch`}
+                    options={BEND_POINT_SELECT_OPTIONS}
+                    onChange={(next) => handleCurveColumnChange(idx, parseInt(next, 10) || 0)}
+                  />
+                </div>
               ))}
             </div>
           </div>
@@ -301,22 +311,23 @@ export const TechniqueDetailEditor = memo(({
       {hasHarmonic && (
         <div className="technique-subcard">
           <label className="edit-subsection-label" htmlFor={`${uid}-harm-type`}>Harmonic Type</label>
-          <select
+          <StudioSelect
             id={`${uid}-harm-type`}
+            size="compact"
+            minMenuWidth={168}
             value={String(detail.harmonicType)}
-            onChange={(e) =>
+            ariaLabel="Harmonic Type"
+            options={HARMONIC_TYPES.map(item => ({
+              value: String(item.type),
+              label: item.label
+            }))}
+            onChange={(next) =>
               onChangeHarmonic(
-                parseInt(e.target.value, 10) as alphaTab.model.HarmonicType,
+                parseInt(next, 10) as alphaTab.model.HarmonicType,
                 detail.harmonicValue || 12
               )
             }
-          >
-            {HARMONIC_TYPES.map(item => (
-              <option key={item.type} value={String(item.type)}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+          />
           <div className="harmonic-node-row" role="group" aria-label="Harmonic node fret offset">
             {HARMONIC_NODES.map(node => {
               const active = Math.round(detail.harmonicValue) === node;

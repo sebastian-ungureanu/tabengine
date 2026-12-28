@@ -85,12 +85,12 @@ interface TimelineViewProps {
     onToggleCollapsed?: () => void;
 }
 
-const MIN_TIMELINE_TRACK_HEIGHT = 34;
+const MIN_TIMELINE_TRACK_HEIGHT = 38;
 const COMPACT_TRACK_COUNT_LIMIT = 6;
-const TIMELINE_HEADER_HEIGHT = 46;
-const TIMELINE_RULER_HEIGHT = 26;
-const EMPTY_TIMELINE_HEIGHT = 150;
-const DEFAULT_TIMELINE_HEIGHT = 300;
+const TIMELINE_HEADER_HEIGHT = 48;
+const TIMELINE_RULER_HEIGHT = 28;
+const EMPTY_TIMELINE_HEIGHT = 152;
+const DEFAULT_TIMELINE_HEIGHT = 304;
 const MIN_TIMELINE_LABEL_WIDTH = 258;
 const DEFAULT_TRACK_SETTINGS: TrackSettings = { volume: 8, pan: 0, mute: false, solo: false };
 
@@ -273,11 +273,13 @@ const drawBarRect = (
     x: number,
     y: number,
     w: number,
-    h: number
+    h: number,
+    radius = 3
 ) => {
-    if (w >= 5 && typeof ctx.roundRect === 'function') {
+    const r = Math.min(radius, w / 2, h / 2);
+    if (r >= 1 && typeof ctx.roundRect === 'function') {
         ctx.beginPath();
-        ctx.roundRect(x, y, w, h, 3);
+        ctx.roundRect(x, y, w, h, r);
         ctx.fill();
     } else {
         ctx.fillRect(x, y, w, h);
@@ -338,33 +340,38 @@ const TimelineBarsCanvas = memo(({
             if (barPositions.length === 0) return;
 
             const blockY = 4;
-            const blockH = Math.max(2, height - 8);
+            const blockH = Math.max(4, height - 8);
             const hoveredIdx = hoveredBarRef.current;
 
-            // Batch 1: empty bars
+            const getBarBox = (pos: BarPosition) => {
+                const rawW = (pos.widthPct / 100) * width;
+                const gap = rawW >= 8 ? 1.5 : rawW > 2.5 ? 1 : 0;
+                const x = (pos.leftPct / 100) * width + gap * 0.5;
+                const w = Math.max(0.75, rawW - gap);
+                const radius = Math.min(3, w / 2, blockH / 2);
+                return { x, w, radius };
+            };
+
+            // Batch 1: flat empty bars
             ctx.fillStyle = instrumentColor;
-            ctx.globalAlpha = 0.09;
+            ctx.globalAlpha = isLightTheme ? 0.14 : 0.11;
             for (let i = 0; i < barStates.length; i++) {
                 if (barStates[i].hasNotes || i === hoveredIdx) continue;
                 const pos = barPositions[i];
                 if (!pos) continue;
-                const x = (pos.leftPct / 100) * width;
-                const rawW = (pos.widthPct / 100) * width;
-                const w = rawW > 2.5 ? rawW - 1 : Math.max(0.75, rawW);
-                drawBarRect(ctx, x, blockY, w, blockH);
+                const { x, w, radius } = getBarBox(pos);
+                drawBarRect(ctx, x, blockY, w, blockH, radius);
             }
 
-            // Batch 2: filled bars
+            // Batch 2: flat filled bars
             ctx.fillStyle = instrumentColor;
             ctx.globalAlpha = 0.92;
             for (let i = 0; i < barStates.length; i++) {
                 if (!barStates[i].hasNotes || i === hoveredIdx) continue;
                 const pos = barPositions[i];
                 if (!pos) continue;
-                const x = (pos.leftPct / 100) * width;
-                const rawW = (pos.widthPct / 100) * width;
-                const w = rawW > 2.5 ? rawW - 1 : Math.max(0.75, rawW);
-                drawBarRect(ctx, x, blockY, w, blockH);
+                const { x, w, radius } = getBarBox(pos);
+                drawBarRect(ctx, x, blockY, w, blockH, radius);
             }
 
             // Hovered bar highlight
@@ -372,44 +379,31 @@ const TimelineBarsCanvas = memo(({
                 const pos = barPositions[hoveredIdx];
                 if (pos) {
                     const hasNotes = barStates[hoveredIdx].hasNotes;
-                    const x = (pos.leftPct / 100) * width;
-                    const rawW = (pos.widthPct / 100) * width;
-                    const w = rawW > 2.5 ? rawW - 1 : Math.max(1, rawW);
+                    const { x, w, radius } = getBarBox(pos);
 
                     ctx.save();
                     if (hasNotes) {
                         ctx.fillStyle = hoverColor;
                         ctx.globalAlpha = 1;
-                        ctx.shadowColor = instrumentColor;
-                        ctx.shadowBlur = 8;
                     } else {
                         ctx.fillStyle = instrumentColor;
                         ctx.globalAlpha = 0.42;
                     }
-                    drawBarRect(ctx, x, blockY, w, blockH);
-
-                    if (hasNotes && w >= 3) {
-                        ctx.shadowBlur = 0;
-                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-                        ctx.lineWidth = 1;
-                        ctx.strokeRect(x + 0.5, blockY + 0.5, Math.max(1, w - 1), Math.max(1, blockH - 1));
-                    }
+                    drawBarRect(ctx, x, blockY, w, blockH, radius);
                     ctx.restore();
                 }
             }
 
-            // Batch 3: bar duration validation top accent strip
-            ctx.globalAlpha = 0.95;
+            // Bar duration validation top accent strip
+            ctx.globalAlpha = 0.96;
             for (let i = 0; i < barStates.length; i++) {
                 const status = barStates[i].durationStatus;
                 if (status === 'ok') continue;
                 const pos = barPositions[i];
                 if (!pos) continue;
-                const x = (pos.leftPct / 100) * width;
-                const rawW = (pos.widthPct / 100) * width;
-                const w = rawW > 2.5 ? rawW - 1 : Math.max(1.5, rawW);
+                const { x, w } = getBarBox(pos);
                 ctx.fillStyle = status === 'overflow' ? '#ef4444' : '#f59e0b';
-                ctx.fillRect(x, blockY, w, 3);
+                ctx.fillRect(x, blockY, Math.max(2, w), 3);
             }
 
             ctx.globalAlpha = 1;
@@ -899,7 +893,13 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
     if (!score) return (
         <div className={`timeline-container ${isCollapsed ? 'collapsed' : ''}`} style={isCollapsed ? undefined : { height: `${height}px` }}>
             <div className="timeline-header">
-                <div className="timeline-tabs">
+                <div
+                    className="timeline-tabs"
+                    style={{
+                        '--tab-count': 2,
+                        '--active-index': timelineMode === 'timeline' ? 1 : 0
+                    } as React.CSSProperties}
+                >
                     <button
                         className={timelineMode === 'bars' ? 'active' : ''}
                         type="button"
@@ -1111,7 +1111,13 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                 </>
             )}
             <div className="timeline-header">
-                <div className="timeline-tabs">
+                <div
+                    className="timeline-tabs"
+                    style={{
+                        '--tab-count': 2,
+                        '--active-index': timelineMode === 'timeline' ? 1 : 0
+                    } as React.CSSProperties}
+                >
                     <button
                         className={timelineMode === 'bars' ? 'active' : ''}
                         type="button"
@@ -1240,11 +1246,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                     })}
                 </div>
             </div>
-            <div
-                ref={tracksRef}
-                className="timeline-tracks"
-                style={{ '--timeline-track-count': timelineTracks.length } as React.CSSProperties}
-            >
+            <div className="timeline-body">
                 <div ref={playheadLayerRef} className="timeline-playhead-layer">
                     {loopOverlayBounds && (
                         <div
@@ -1261,6 +1263,11 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                         className="timeline-playhead"
                     />
                 </div>
+                <div
+                    ref={tracksRef}
+                    className="timeline-tracks"
+                    style={{ '--timeline-track-count': timelineTracks.length } as React.CSSProperties}
+                >
                 {timelineTracks.map(({ track, barStates, noteEvents }, trackPosition) => {
                     const settings = trackSettings[track.index] || DEFAULT_TRACK_SETTINGS;
                     const instrumentCategory = getInstrumentCategory(track);
@@ -1279,7 +1286,11 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                             onDrop={(event) => onTrackDrop(event, track.index)}
                             onDragEnd={onTrackDragEnd}
                         >
-                            <div className={`timeline-track-info ${activeTrackSet.has(track.index) ? 'active' : ''}`}>
+                            <div
+                                className={`timeline-track-info ${activeTrackSet.has(track.index) ? 'active' : ''}`}
+                                style={{ '--track-accent': instrumentColor } as React.CSSProperties}
+                            >
+                                <span className="timeline-track-dot" aria-hidden="true" />
                                 <InstrumentIcon track={track} revision={trackNameRevision} className="timeline-track-icon" />
                                 {editingTrackIndex === track.index ? (
                                     <input
@@ -1304,7 +1315,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                                     />
                                 ) : (
                                     <div className="track-name" onClick={() => onToggleTrack(track.index)}>
-                                        <strong>{trackPosition + 1}. {track.name}</strong>
+                                        <strong>{track.name}</strong>
                                     </div>
                                 )}
                                 <button
@@ -1381,6 +1392,7 @@ const TimelineView = memo(forwardRef<TimelineViewRef, TimelineViewProps>(({
                         </div>
                     );
                 })}
+                </div>
             </div>
             </>
             )}
