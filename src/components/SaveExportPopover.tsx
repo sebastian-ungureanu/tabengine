@@ -10,12 +10,24 @@ export interface SaveExportPopoverProps {
   lastAutosavedAt?: number | null;
   exportNotice: string | null;
   isSaving: boolean;
+  renderedStemCount?: number;
+  totalTrackCount?: number;
+  estimatedBundleBytes?: number;
   onSaveGp: () => void;
   onSaveGpAs: () => void;
+  onSaveStudioBundle?: () => void;
+  onExportMixdownOgg?: () => void;
+  onExportMixdownWav?: () => void;
   onExportMidi: () => void;
   onExportAlphaTex: () => void;
   onPrintPdf: () => void;
 }
+
+const formatBundleSize = (bytes: number): string => {
+  if (bytes <= 0) return '';
+  if (bytes < 1024 * 1024) return `~${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `~${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
 const formatSavedTime = (timestamp: number | null): string | null => {
   if (!timestamp) return null;
@@ -35,8 +47,14 @@ export const SaveExportPopover = memo(({
   lastAutosavedAt = null,
   exportNotice,
   isSaving,
+  renderedStemCount = 0,
+  totalTrackCount = 0,
+  estimatedBundleBytes = 0,
   onSaveGp,
   onSaveGpAs,
+  onSaveStudioBundle,
+  onExportMixdownOgg,
+  onExportMixdownWav,
   onExportMidi,
   onExportAlphaTex,
   onPrintPdf
@@ -119,6 +137,58 @@ export const SaveExportPopover = memo(({
               <small>Choose destination folder &amp; filename</small>
             </span>
             <kbd>⇧S</kbd>
+          </button>
+        )}
+
+        {onSaveStudioBundle && (
+          <>
+            <div className="save-export-divider" role="separator" />
+            <button
+              type="button"
+              className={`save-export-row ${renderedStemCount > 0 ? 'primary' : ''}`}
+              disabled={!scoreLoaded || isSaving}
+              onClick={onSaveStudioBundle}
+            >
+              <span className="save-export-row-copy">
+                <strong>Save Studio Bundle (.tabengine)</strong>
+                <small>
+                  {renderedStemCount > 0
+                    ? `Score + ${renderedStemCount}/${totalTrackCount || renderedStemCount} rendered tracks (${formatBundleSize(estimatedBundleBytes)})`
+                    : 'Saves score & any rendered Studio tracks for instant reload'}
+                </small>
+              </span>
+              <span className="save-export-ext">.tabengine</span>
+            </button>
+          </>
+        )}
+
+        {onExportMixdownOgg && renderedStemCount > 0 && (
+          <button
+            type="button"
+            className="save-export-row"
+            disabled={!scoreLoaded || isSaving}
+            onClick={onExportMixdownOgg}
+          >
+            <span className="save-export-row-copy">
+              <strong>Export Studio Mix (.ogg)</strong>
+              <small>Rendered tracks mixed with current volume &amp; pan</small>
+            </span>
+            <span className="save-export-ext">.ogg</span>
+          </button>
+        )}
+
+        {onExportMixdownWav && renderedStemCount > 0 && (
+          <button
+            type="button"
+            className="save-export-row"
+            disabled={!scoreLoaded || isSaving}
+            onClick={onExportMixdownWav}
+          >
+            <span className="save-export-row-copy">
+              <strong>Export Studio Mix (.wav)</strong>
+              <small>Uncompressed 16-bit PCM stereo mixdown</small>
+            </span>
+            <span className="save-export-ext">.wav</span>
           </button>
         )}
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useImperativeHandle, forwardRef, memo } from 'react';
 import * as alphaTab from '@coderline/alphatab';
+import type { AudioPlaybackMode } from '../audio/types';
 import { assetPath } from '../utils/assetPaths';
 import {
   applyModernScoreLayout,
@@ -68,6 +69,11 @@ export interface AlphaTabEditorRef {
   seekToTick: (tick: number, options?: { scrollToCursor?: boolean; waitForRender?: boolean }) => void;
   reloadMidi: (preserveTick?: boolean, immediate?: boolean) => void;
   refreshBarTiming: (barStartTicks?: number[]) => void;
+  setAudioPlaybackMode: (
+    mode: AudioPlaybackMode,
+    externalMediaHandler?: alphaTab.synth.IExternalMediaHandler
+  ) => void;
+  updateExternalMediaPosition: (timeMs: number) => void;
   api: alphaTab.AlphaTabApi | null;
 }
 
@@ -264,11 +270,23 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
   const pendingSeekScrollTickRef = useRef<number | null>(null);
   const pendingPostRenderScrollRef = useRef(false);
   const pendingRestoreTickRef = useRef<number | null>(null);
+  const pendingRestoreTimeMsRef = useRef<number | null>(null);
   const pendingResumePlaybackRef = useRef(false);
+  const pendingSuppressCountInRef = useRef(false);
+  const seamlessSwitchInProgressRef = useRef(false);
+  const seamlessSwitchTimeoutRef = useRef<number | null>(null);
+  const lastKnownTickRef = useRef(0);
+  const lastKnownTimeMsRef = useRef(0);
+  const midiLoadedSeqRef = useRef(0);
   const seekScrollTimerRef = useRef<number | null>(null);
   const suppressCursorScrollUntilRef = useRef(0);
   const masterVolumeRef = useRef(1);
+  const playbackSpeedRef = useRef(1);
+  const metronomeVolumeRef = useRef(0);
+  const countInVolumeRef = useRef(0);
   const globalTransposeRef = useRef(0);
+  const audioModeRef = useRef<AudioPlaybackMode>('classic');
+  const externalMediaHandlerRef = useRef<alphaTab.synth.IExternalMediaHandler | null>(null);
   const loopStateRef = useRef<{
     range: { startTick: number; endTick: number } | null;
     isLooping: boolean;
@@ -611,52 +629,185 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       propsRef.current.onError?.(error);
     });
 
-    api.midiLoaded.on(() => {
+    const clearSeamlessSwitch = () => {
+      seamlessSwitchInProgressRef.current = false;
+      if (seamlessSwitchTimeoutRef.current !== null) {
+        window.clearTimeout(seamlessSwitchTimeoutRef.current);
+        seamlessSwitchTimeoutRef.current = null;
+      }
+    };
+
+    const applyStudioExternalMediaSetup = () => {
+      if (isDisposed || audioModeRef.current !== 'studio' || !api.player) return;
+      api.metronomeVolume = 0;
+      api.countInVolume = 0;
+      const out = api.player.output as alphaTab.synth.IExternalMediaSynthOutput | null;
+      if (out && externalMediaHandlerRef.current) {
+        out.handler = externalMediaHandlerRef.current;
+      }
+      // Install our 1:1 identity sync point AFTER alphaTab's loadMidiForScore() finishes
+      // (otherwise loadMidiForScore's trailing player.updateSyncPoints([]) overwrites it!).
+      const sp = new alphaTab.synth.BackingTrackSyncPoint();
+      sp.masterBarIndex = 0;
+      sp.masterBarOccurence = 0;
+      sp.synthTime = 0;
+      sp.syncTime = 0;
+      sp.synthTick = 0;
+      sp.synthBpm = api.score?.tempo || 120;
+      sp.syncBpm = api.score?.tempo || 120;
+      api.player.updateSyncPoints([sp]);
+    };
+
+    const tryCompletePendingRestoreAndResume = () => {
       if (isDisposed) return;
 
-      api.masterVolume = masterVolumeRef.current;
-      if (api.player) {
-        const semitones = globalTransposeRef.current;
-        for (let ch = 0; ch < 16; ch++) {
-          if (ch === 9) continue; // Never pitch-shift MIDI percussion channel 10 (0-based 9)
-          api.player.setChannelTranspositionPitch(ch, semitones);
+      const restoreTick = pendingRestoreTickRef.current;
+      const restoreTimeMs = pendingRestoreTimeMsRef.current;
+      const shouldResume = pendingResumePlaybackRef.current;
+
+      if (restoreTick === null && restoreTimeMs === null && !shouldResume) {
+        return;
+      }
+
+      // When switching back to MIDI WorkerPlayer, wait until BOTH SoundFont and MIDI are ready!
+      if (audioModeRef.current === 'classic' && !api.isReadyForPlayback) {
+        return;
+      }
+
+      pendingRestoreTickRef.current = null;
+      pendingRestoreTimeMsRef.current = null;
+      pendingResumePlaybackRef.current = false;
+
+      const suppressCountIn = pendingSuppressCountInRef.current;
+      pendingSuppressCountInRef.current = false;
+
+      suppressCursorScrollUntilRef.current = performance.now() + 250;
+
+      if (audioModeRef.current === 'studio') {
+        applyStudioExternalMediaSetup();
+        if (suppressCountIn && externalMediaHandlerRef.current && 'suppressNextCountIn' in externalMediaHandlerRef.current) {
+          (externalMediaHandlerRef.current as unknown as { suppressNextCountIn: () => void }).suppressNextCountIn();
+        }
+        if (restoreTick !== null) {
+          api.tickPosition = restoreTick;
+        }
+        if (restoreTimeMs !== null && externalMediaHandlerRef.current) {
+          externalMediaHandlerRef.current.seekTo(restoreTimeMs);
+        }
+        if (shouldResume) {
+          api.play();
+        } else {
+          clearSeamlessSwitch();
+        }
+      } else {
+        // Re-apply track mute/solo/volume & transpose to the freshly initialized MIDI worker
+        if (api.score) {
+          for (const track of api.score.tracks) {
+            api.changeTrackVolume([track], track.playbackInfo.volume / 16);
+            api.changeTrackMute([track], track.playbackInfo.isMute);
+            api.changeTrackSolo([track], track.playbackInfo.isSolo);
+          }
+        }
+        if (api.player) {
+          const semitones = globalTransposeRef.current;
+          for (let ch = 0; ch < 16; ch++) {
+            if (ch === 9) continue;
+            api.player.setChannelTranspositionPitch(ch, semitones);
+          }
+        }
+        if (restoreTick !== null) {
+          api.tickPosition = restoreTick;
+        }
+        if (shouldResume) {
+          const savedCountIn = countInVolumeRef.current;
+          if (suppressCountIn && savedCountIn > 0) {
+            api.countInVolume = 0;
+          }
+          api.play();
+          if (suppressCountIn && savedCountIn > 0) {
+            window.setTimeout(() => {
+              if (!isDisposed && apiRef.current === api && audioModeRef.current === 'classic') {
+                api.countInVolume = countInVolumeRef.current;
+              }
+            }, 140);
+          }
+        } else {
+          clearSeamlessSwitch();
         }
       }
+    };
 
-      const { isLooping, range } = loopStateRef.current;
-      const desiredRange =
-        isLooping && range && range.endTick > range.startTick
-          ? { startTick: range.startTick, endTick: range.endTick }
-          : null;
-      appliedIsLoopingRef.current = isLooping;
-      appliedLoopRangeRef.current = desiredRange;
-      api.isLooping = isLooping;
-      if (desiredRange) {
-        const pr = new alphaTab.synth.PlaybackRange();
-        pr.startTick = desiredRange.startTick;
-        pr.endTick = desiredRange.endTick;
-        api.playbackRange = pr;
+    api.midiLoaded.on(() => {
+      if (isDisposed) return;
+      const loadSeq = ++midiLoadedSeqRef.current;
+
+      api.masterVolume = masterVolumeRef.current;
+      api.playbackSpeed = playbackSpeedRef.current;
+
+      const applyLoopSettings = () => {
+        const { isLooping, range } = loopStateRef.current;
+        const desiredRange =
+          isLooping && range && range.endTick > range.startTick
+            ? { startTick: range.startTick, endTick: range.endTick }
+            : null;
+        appliedIsLoopingRef.current = isLooping;
+        appliedLoopRangeRef.current = desiredRange;
+        api.isLooping = isLooping;
+        if (desiredRange) {
+          const pr = new alphaTab.synth.PlaybackRange();
+          pr.startTick = desiredRange.startTick;
+          pr.endTick = desiredRange.endTick;
+          api.playbackRange = pr;
+        } else {
+          api.playbackRange = null;
+        }
+      };
+
+      if (audioModeRef.current === 'studio') {
+        // ExternalMediaPlayer triggers midiLoaded synchronously INSIDE loadMidiForScore(),
+        // BEFORE loadMidiForScore() executes its own trailing player.updateSyncPoints([]).
+        // Deferring setup + seek + play to a microtask lets loadMidiForScore() finish cleanly
+        // so our sync point, seek position, and playback are never reset back to 0!
+        api.metronomeVolume = 0;
+        api.countInVolume = 0;
+        queueMicrotask(() => {
+          if (isDisposed || apiRef.current !== api || midiLoadedSeqRef.current !== loadSeq) return;
+          if (audioModeRef.current !== 'studio') return;
+          applyStudioExternalMediaSetup();
+          applyLoopSettings();
+          tryCompletePendingRestoreAndResume();
+        });
       } else {
-        api.playbackRange = null;
+        api.metronomeVolume = metronomeVolumeRef.current;
+        api.countInVolume = countInVolumeRef.current;
+        if (api.player) {
+          const semitones = globalTransposeRef.current;
+          for (let ch = 0; ch < 16; ch++) {
+            if (ch === 9) continue; // Never pitch-shift MIDI percussion channel 10 (0-based 9)
+            api.player.setChannelTranspositionPitch(ch, semitones);
+          }
+        }
+        applyLoopSettings();
+        tryCompletePendingRestoreAndResume();
       }
+    });
 
-      const restoreTick = pendingRestoreTickRef.current;
-      const shouldResume = pendingResumePlaybackRef.current;
-      if (restoreTick !== null) {
-        pendingRestoreTickRef.current = null;
-        suppressCursorScrollUntilRef.current = performance.now() + 250;
-        api.tickPosition = restoreTick;
-      }
-      if (shouldResume) {
-        pendingResumePlaybackRef.current = false;
-        api.play();
+    api.playerReady.on(() => {
+      if (isDisposed) return;
+      if (audioModeRef.current === 'classic') {
+        tryCompletePendingRestoreAndResume();
       }
     });
 
     api.playerStateChanged.on((args) => {
       if (isDisposed) return;
       const playing = args.state === alphaTab.synth.PlayerState.Playing;
-      if (!playing) {
+      if (playing) {
+        clearSeamlessSwitch();
+      } else if (seamlessSwitchInProgressRef.current) {
+        // Keep Play UI active during the brief MIDI <-> Studio Engine handoff
+        return;
+      } else {
         propsRef.current.onActiveBeatsChanged?.([]);
       }
       propsRef.current.onPlaybackStatusChanged?.(playing);
@@ -818,6 +969,11 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
 
     api.playerPositionChanged.on((args) => {
       if (isDisposed) return;
+      if (seamlessSwitchInProgressRef.current && pendingRestoreTickRef.current !== null) {
+        return;
+      }
+      lastKnownTickRef.current = args.currentTick;
+      lastKnownTimeMsRef.current = args.currentTime;
       propsRef.current.onPositionChanged?.(args);
     });
 
@@ -841,7 +997,14 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       pendingSeekScrollTickRef.current = null;
       pendingPostRenderScrollRef.current = false;
       pendingRestoreTickRef.current = null;
+      pendingRestoreTimeMsRef.current = null;
       pendingResumePlaybackRef.current = false;
+      pendingSuppressCountInRef.current = false;
+      seamlessSwitchInProgressRef.current = false;
+      if (seamlessSwitchTimeoutRef.current !== null) {
+        window.clearTimeout(seamlessSwitchTimeoutRef.current);
+        seamlessSwitchTimeoutRef.current = null;
+      }
       barStartTicksRef.current = [];
       if (tabCursorEl) {
         tabCursorEl.style.display = 'none';
@@ -887,7 +1050,12 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       lastScrolledMasterBarRef.current = null;
       pendingPostRenderScrollRef.current = false;
       pendingRestoreTickRef.current = null;
+      pendingRestoreTimeMsRef.current = null;
       pendingResumePlaybackRef.current = false;
+      pendingSuppressCountInRef.current = false;
+      seamlessSwitchInProgressRef.current = false;
+      lastKnownTickRef.current = 0;
+      lastKnownTimeMsRef.current = 0;
       appliedLoopRangeRef.current = null;
       appliedIsLoopingRef.current = false;
       apiRef.current?.load(data, trackIndices);
@@ -907,7 +1075,12 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       pendingSeekScrollTickRef.current = null;
       pendingPostRenderScrollRef.current = false;
       pendingRestoreTickRef.current = null;
+      pendingRestoreTimeMsRef.current = null;
       pendingResumePlaybackRef.current = false;
+      pendingSuppressCountInRef.current = false;
+      seamlessSwitchInProgressRef.current = false;
+      lastKnownTickRef.current = 0;
+      lastKnownTimeMsRef.current = 0;
       appliedLoopRangeRef.current = null;
       appliedIsLoopingRef.current = false;
       barStartTicksRef.current = [];
@@ -1029,6 +1202,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       }
     },
     setPlaybackSpeed: (speed: number) => {
+      playbackSpeedRef.current = speed;
       if (apiRef.current) {
         apiRef.current.playbackSpeed = speed;
       }
@@ -1043,6 +1217,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
     setGlobalTranspose: (semitones: number) => {
       const clamped = Math.max(-12, Math.min(12, Math.round(semitones)));
       globalTransposeRef.current = clamped;
+      if (audioModeRef.current === 'studio') return;
       const player = apiRef.current?.player;
       if (player) {
         for (let ch = 0; ch < 16; ch++) {
@@ -1083,12 +1258,14 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       }
     },
     setMetronomeVolume: (volume: number) => {
-      if (apiRef.current) {
+      metronomeVolumeRef.current = volume;
+      if (apiRef.current && audioModeRef.current !== 'studio') {
         apiRef.current.metronomeVolume = volume;
       }
     },
     setCountInVolume: (volume: number) => {
-      if (apiRef.current) {
+      countInVolumeRef.current = volume;
+      if (apiRef.current && audioModeRef.current !== 'studio') {
         apiRef.current.countInVolume = volume;
       }
     },
@@ -1107,6 +1284,7 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       pendingSeekScrollTickRef.current = shouldScroll ? tick : null;
       pendingPostRenderScrollRef.current = waitForRender;
       suppressCursorScrollUntilRef.current = shouldScroll ? 0 : performance.now() + 250;
+      lastKnownTickRef.current = tick;
       api.tickPosition = tick;
 
       if (shouldScroll && !waitForRender) {
@@ -1146,6 +1324,127 @@ const AlphaTabEditor = memo(forwardRef<AlphaTabEditorRef, AlphaTabEditorProps>((
       const api = apiRef.current;
       if (api?.score) {
         barStartTicksRef.current = computeBarTiming(api.score).barStartTicks;
+      }
+    },
+    setAudioPlaybackMode: (
+      mode: AudioPlaybackMode,
+      externalMediaHandler?: alphaTab.synth.IExternalMediaHandler
+    ) => {
+      const api = apiRef.current;
+      if (externalMediaHandler !== undefined) {
+        externalMediaHandlerRef.current = externalMediaHandler;
+      }
+      if (!api) {
+        if (mode === 'classic') {
+          externalMediaHandlerRef.current?.pause();
+        }
+        audioModeRef.current = mode;
+        return;
+      }
+
+      const desiredPlayerMode =
+        mode === 'studio'
+          ? alphaTab.PlayerMode.EnabledExternalMedia
+          : alphaTab.PlayerMode.EnabledAutomatic;
+
+      if (audioModeRef.current === mode && api.settings.player.playerMode === desiredPlayerMode) {
+        if (mode === 'studio' && api.player && externalMediaHandlerRef.current) {
+          const out = api.player.output as alphaTab.synth.IExternalMediaSynthOutput | null;
+          if (out) out.handler = externalMediaHandlerRef.current;
+        }
+        return;
+      }
+
+      type ExtendedHandler = alphaTab.synth.IExternalMediaHandler & {
+        isCurrentlyPlaying?: () => boolean;
+        getCurrentPositionMs?: () => number;
+        suppressNextCountIn?: () => void;
+      };
+      const extHandler = externalMediaHandlerRef.current as ExtendedHandler | null;
+
+      // Sync latest ExternalMedia hardware clock into alphaTab right before capturing tick
+      if (audioModeRef.current === 'studio' && extHandler?.getCurrentPositionMs && api.player) {
+        const out = api.player.output as alphaTab.synth.IExternalMediaSynthOutput | null;
+        if (out && typeof out.updatePosition === 'function') {
+          out.updatePosition(extHandler.getCurrentPositionMs());
+        }
+      }
+
+      const handlerPlaying = Boolean(extHandler?.isCurrentlyPlaying?.());
+      const wasPlaying =
+        api.playerState === alphaTab.synth.PlayerState.Playing || handlerPlaying;
+      const liveTick = api.tickPosition;
+      const preserveTick = liveTick > 0 ? liveTick : lastKnownTickRef.current;
+
+      // Capture exact 1.0x song time in ms for BOTH directions:
+      // - From Studio Engine: HybridStemPlayer hardware clock (already 1.0x song ms)
+      // - From MIDI: alphaTab currentTime is divided by playbackSpeed, so multiply back to 1.0x ms!
+      let preserveTimeMs: number | null = null;
+      if (audioModeRef.current === 'studio' && extHandler?.getCurrentPositionMs) {
+        preserveTimeMs = extHandler.getCurrentPositionMs();
+      } else {
+        const midiTimeMs = api.timePosition > 0 ? api.timePosition : lastKnownTimeMsRef.current;
+        if (Number.isFinite(midiTimeMs) && midiTimeMs > 0) {
+          preserveTimeMs = midiTimeMs * playbackSpeedRef.current;
+        }
+      }
+
+      if (wasPlaying) {
+        seamlessSwitchInProgressRef.current = true;
+        if (seamlessSwitchTimeoutRef.current !== null) {
+          window.clearTimeout(seamlessSwitchTimeoutRef.current);
+        }
+        seamlessSwitchTimeoutRef.current = window.setTimeout(() => {
+          seamlessSwitchTimeoutRef.current = null;
+          if (seamlessSwitchInProgressRef.current) {
+            seamlessSwitchInProgressRef.current = false;
+            const actuallyPlaying = apiRef.current?.playerState === alphaTab.synth.PlayerState.Playing;
+            if (!actuallyPlaying) {
+              propsRef.current.onPlaybackStatusChanged?.(false);
+            }
+          }
+        }, 3000);
+        api.pause();
+      }
+
+      // Ensure ExternalMedia handler is silent when leaving Studio Engine
+      if (mode === 'classic') {
+        extHandler?.pause();
+      }
+
+      // Stage restore & resume state BEFORE api.updateSettings(), because ExternalMediaPlayer
+      // initializes synchronously and triggers midiLoaded inside updateSettings()!
+      if (api.score) {
+        pendingRestoreTickRef.current = preserveTick;
+        pendingRestoreTimeMsRef.current = mode === 'studio' ? preserveTimeMs : null;
+        pendingResumePlaybackRef.current = wasPlaying;
+        pendingSuppressCountInRef.current = wasPlaying;
+      }
+
+      const seqBefore = midiLoadedSeqRef.current;
+      audioModeRef.current = mode;
+      api.settings.player.playerMode = desiredPlayerMode;
+      api.updateSettings();
+
+      if (mode === 'studio' && api.player && externalMediaHandlerRef.current) {
+        const out = api.player.output as alphaTab.synth.IExternalMediaSynthOutput | null;
+        if (out) {
+          out.handler = externalMediaHandlerRef.current;
+        }
+      }
+
+      // Only trigger loadMidiForScore manually if updateSettings() did not already trigger it
+      // and the new player is already ready (WorkerPlayer triggers it automatically on ready).
+      if (api.score && midiLoadedSeqRef.current === seqBefore && api.player?.isReady) {
+        api.loadMidiForScore();
+      }
+    },
+    updateExternalMediaPosition: (timeMs: number) => {
+      const api = apiRef.current;
+      if (!api || audioModeRef.current !== 'studio' || !api.player) return;
+      const out = api.player.output as alphaTab.synth.IExternalMediaSynthOutput | null;
+      if (out && typeof out.updatePosition === 'function') {
+        out.updatePosition(timeMs);
       }
     },
     get api() {

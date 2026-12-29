@@ -1,0 +1,6333 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-28T23:56:59.988Z",
+  "sampleRate": 48000,
+  "codec": "audio/ogg;codecs=opus",
+  "packs": {
+    "egtr-di": {
+      "id": "egtr-di",
+      "sampleCount": 111,
+      "totalBytes": 1319656,
+      "samples": [
+        {
+          "layer": "dead",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/dead_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.18,
+          "bytes": 929
+        },
+        {
+          "layer": "dead",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/dead_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.18,
+          "bytes": 1050
+        },
+        {
+          "layer": "dead",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 2,
+          "path": "samples/egtr-di/dead_r2.ogg",
+          "channels": 1,
+          "durationSec": 0.18,
+          "bytes": 1138
+        },
+        {
+          "layer": "dead",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 3,
+          "path": "samples/egtr-di/dead_r3.ogg",
+          "channels": 1,
+          "durationSec": 0.174,
+          "bytes": 1113
+        },
+        {
+          "layer": "legato",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_40.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12506
+        },
+        {
+          "layer": "legato",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_45.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12507
+        },
+        {
+          "layer": "legato",
+          "midi": 50,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_50.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12512
+        },
+        {
+          "layer": "legato",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_55.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12498
+        },
+        {
+          "layer": "legato",
+          "midi": 59,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_59.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12502
+        },
+        {
+          "layer": "legato",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_64.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12487
+        },
+        {
+          "layer": "legato",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_69.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12460
+        },
+        {
+          "layer": "legato",
+          "midi": 74,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_74.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12453
+        },
+        {
+          "layer": "legato",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_79.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12473
+        },
+        {
+          "layer": "legato",
+          "midi": 83,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_83.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12452
+        },
+        {
+          "layer": "legato",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/leg_86.ogg",
+          "channels": 1,
+          "durationSec": 1.7,
+          "bytes": 12482
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_40_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_40_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16794
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_40_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16813
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_40_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16818
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_43_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16822
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_43_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16810
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_43_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_43_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16804
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_46_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16803
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_46_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16817
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_46_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_46_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_49_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16822
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_49_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16808
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_49_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_49_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16821
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_52_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16774
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_52_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16785
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_52_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16795
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_52_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16778
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_55_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16782
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_55_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16770
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_55_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16801
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_55_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16789
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_58_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16756
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_58_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16785
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_58_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16785
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_58_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16803
+        },
+        {
+          "layer": "normal",
+          "midi": 61,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_61_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16780
+        },
+        {
+          "layer": "normal",
+          "midi": 61,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_61_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16758
+        },
+        {
+          "layer": "normal",
+          "midi": 61,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_61_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16813
+        },
+        {
+          "layer": "normal",
+          "midi": 61,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_61_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16801
+        },
+        {
+          "layer": "normal",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_64_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16767
+        },
+        {
+          "layer": "normal",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_64_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16783
+        },
+        {
+          "layer": "normal",
+          "midi": 64,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_64_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16785
+        },
+        {
+          "layer": "normal",
+          "midi": 64,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_64_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16786
+        },
+        {
+          "layer": "normal",
+          "midi": 67,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_67_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16767
+        },
+        {
+          "layer": "normal",
+          "midi": 67,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_67_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16769
+        },
+        {
+          "layer": "normal",
+          "midi": 67,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_67_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16767
+        },
+        {
+          "layer": "normal",
+          "midi": 67,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_67_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16788
+        },
+        {
+          "layer": "normal",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_70_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16734
+        },
+        {
+          "layer": "normal",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_70_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16732
+        },
+        {
+          "layer": "normal",
+          "midi": 70,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_70_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16765
+        },
+        {
+          "layer": "normal",
+          "midi": 70,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_70_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16767
+        },
+        {
+          "layer": "normal",
+          "midi": 73,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_73_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16730
+        },
+        {
+          "layer": "normal",
+          "midi": 73,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_73_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16739
+        },
+        {
+          "layer": "normal",
+          "midi": 73,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_73_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16765
+        },
+        {
+          "layer": "normal",
+          "midi": 73,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_73_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16743
+        },
+        {
+          "layer": "normal",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_76_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16738
+        },
+        {
+          "layer": "normal",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_76_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16749
+        },
+        {
+          "layer": "normal",
+          "midi": 76,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_76_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16748
+        },
+        {
+          "layer": "normal",
+          "midi": 76,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_76_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16756
+        },
+        {
+          "layer": "normal",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_79_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16732
+        },
+        {
+          "layer": "normal",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_79_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16733
+        },
+        {
+          "layer": "normal",
+          "midi": 79,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_79_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16756
+        },
+        {
+          "layer": "normal",
+          "midi": 79,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_79_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16786
+        },
+        {
+          "layer": "normal",
+          "midi": 82,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_82_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16762
+        },
+        {
+          "layer": "normal",
+          "midi": 82,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_82_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16763
+        },
+        {
+          "layer": "normal",
+          "midi": 82,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_82_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16776
+        },
+        {
+          "layer": "normal",
+          "midi": 82,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_82_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16766
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_86_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.156,
+          "bytes": 15783
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_86_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 1.957,
+          "bytes": 14349
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/egtr-di/ord_86_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16789
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/egtr-di/ord_86_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16785
+        },
+        {
+          "layer": "palmMute",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_40_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3362
+        },
+        {
+          "layer": "palmMute",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_40_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3394
+        },
+        {
+          "layer": "palmMute",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_43_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3394
+        },
+        {
+          "layer": "palmMute",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_43_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3394
+        },
+        {
+          "layer": "palmMute",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_46_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3352
+        },
+        {
+          "layer": "palmMute",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_46_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3369
+        },
+        {
+          "layer": "palmMute",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_49_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3384
+        },
+        {
+          "layer": "palmMute",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_49_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3366
+        },
+        {
+          "layer": "palmMute",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_52_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3320
+        },
+        {
+          "layer": "palmMute",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_52_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3376
+        },
+        {
+          "layer": "palmMute",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_55_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3351
+        },
+        {
+          "layer": "palmMute",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_55_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3350
+        },
+        {
+          "layer": "palmMute",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_58_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3367
+        },
+        {
+          "layer": "palmMute",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_58_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3362
+        },
+        {
+          "layer": "palmMute",
+          "midi": 61,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_61_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3358
+        },
+        {
+          "layer": "palmMute",
+          "midi": 61,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_61_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3365
+        },
+        {
+          "layer": "palmMute",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_64_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3394
+        },
+        {
+          "layer": "palmMute",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_64_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3377
+        },
+        {
+          "layer": "palmMute",
+          "midi": 67,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_67_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3367
+        },
+        {
+          "layer": "palmMute",
+          "midi": 67,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_67_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3394
+        },
+        {
+          "layer": "palmMute",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_70_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3381
+        },
+        {
+          "layer": "palmMute",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_70_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3336
+        },
+        {
+          "layer": "palmMute",
+          "midi": 73,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_73_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3339
+        },
+        {
+          "layer": "palmMute",
+          "midi": 73,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_73_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3354
+        },
+        {
+          "layer": "palmMute",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_76_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3354
+        },
+        {
+          "layer": "palmMute",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_76_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3345
+        },
+        {
+          "layer": "palmMute",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_79_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3351
+        },
+        {
+          "layer": "palmMute",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_79_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3326
+        },
+        {
+          "layer": "palmMute",
+          "midi": 82,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_82_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3322
+        },
+        {
+          "layer": "palmMute",
+          "midi": 82,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_82_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3316
+        },
+        {
+          "layer": "palmMute",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/egtr-di/pm_86_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3363
+        },
+        {
+          "layer": "palmMute",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/egtr-di/pm_86_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.42,
+          "bytes": 3351
+        }
+      ]
+    },
+    "agtr-steel": {
+      "id": "agtr-steel",
+      "sampleCount": 71,
+      "totalBytes": 1222315,
+      "samples": [
+        {
+          "layer": "dead",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/dead_r0.ogg",
+          "channels": 1,
+          "durationSec": 0.18,
+          "bytes": 929
+        },
+        {
+          "layer": "dead",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/dead_r1.ogg",
+          "channels": 1,
+          "durationSec": 0.18,
+          "bytes": 1050
+        },
+        {
+          "layer": "dead",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 2,
+          "path": "samples/agtr-steel/dead_r2.ogg",
+          "channels": 1,
+          "durationSec": 0.18,
+          "bytes": 1138
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_40_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_40_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_40_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18253
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_40_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 42,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_42_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 42,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_42_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 42,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_42_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18261
+        },
+        {
+          "layer": "normal",
+          "midi": 42,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_42_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18266
+        },
+        {
+          "layer": "normal",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_45_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_45_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18269
+        },
+        {
+          "layer": "normal",
+          "midi": 45,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_45_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18252
+        },
+        {
+          "layer": "normal",
+          "midi": 45,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_45_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_48_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_48_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18265
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_48_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18259
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_48_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18258
+        },
+        {
+          "layer": "normal",
+          "midi": 51,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_51_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 51,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_51_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 51,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_51_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 51,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_51_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 54,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_54_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 54,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_54_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 54,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_54_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 54,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_54_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18190
+        },
+        {
+          "layer": "normal",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_57_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_57_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 57,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_57_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 57,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_57_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_60_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_60_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_60_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18262
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_60_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 63,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_63_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 63,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_63_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 63,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_63_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 63,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_63_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 66,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_66_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18247
+        },
+        {
+          "layer": "normal",
+          "midi": 66,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_66_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 66,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_66_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18254
+        },
+        {
+          "layer": "normal",
+          "midi": 66,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_66_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18271
+        },
+        {
+          "layer": "normal",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_69_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18249
+        },
+        {
+          "layer": "normal",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_69_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18249
+        },
+        {
+          "layer": "normal",
+          "midi": 69,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_69_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 69,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_69_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18253
+        },
+        {
+          "layer": "normal",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_72_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_72_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 72,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_72_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18235
+        },
+        {
+          "layer": "normal",
+          "midi": 72,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_72_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18240
+        },
+        {
+          "layer": "normal",
+          "midi": 75,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_75_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 75,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_75_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18243
+        },
+        {
+          "layer": "normal",
+          "midi": 75,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_75_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18250
+        },
+        {
+          "layer": "normal",
+          "midi": 75,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_75_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18241
+        },
+        {
+          "layer": "normal",
+          "midi": 78,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_78_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 78,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_78_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 78,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_78_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18268
+        },
+        {
+          "layer": "normal",
+          "midi": 78,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_78_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18271
+        },
+        {
+          "layer": "normal",
+          "midi": 81,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_81_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 81,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_81_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18260
+        },
+        {
+          "layer": "normal",
+          "midi": 81,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_81_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 1.803,
+          "bytes": 13245
+        },
+        {
+          "layer": "normal",
+          "midi": 81,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_81_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 1.874,
+          "bytes": 13642
+        },
+        {
+          "layer": "normal",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_84_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18271
+        },
+        {
+          "layer": "normal",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_84_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18233
+        },
+        {
+          "layer": "normal",
+          "midi": 84,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_84_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.105,
+          "bytes": 15367
+        },
+        {
+          "layer": "normal",
+          "midi": 84,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_84_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 1.891,
+          "bytes": 13773
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_86_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18267
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_86_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 18270
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/agtr-steel/ord_86_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.479,
+          "bytes": 18126
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/agtr-steel/ord_86_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 1.751,
+          "bytes": 12758
+        }
+      ]
+    },
+    "bass-di": {
+      "id": "bass-di",
+      "sampleCount": 61,
+      "totalBytes": 1074137,
+      "samples": [
+        {
+          "layer": "dead",
+          "midi": 28,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ghost_28.ogg",
+          "channels": 1,
+          "durationSec": 0.35,
+          "bytes": 2414
+        },
+        {
+          "layer": "dead",
+          "midi": 33,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ghost_33.ogg",
+          "channels": 1,
+          "durationSec": 0.35,
+          "bytes": 1704
+        },
+        {
+          "layer": "dead",
+          "midi": 38,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ghost_38.ogg",
+          "channels": 1,
+          "durationSec": 0.35,
+          "bytes": 2413
+        },
+        {
+          "layer": "dead",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ghost_43.ogg",
+          "channels": 1,
+          "durationSec": 0.35,
+          "bytes": 2407
+        },
+        {
+          "layer": "dead",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ghost_48.ogg",
+          "channels": 1,
+          "durationSec": 0.35,
+          "bytes": 2400
+        },
+        {
+          "layer": "normal",
+          "midi": 23,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_23_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 23,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_23_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 23,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_23_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 23,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_23_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18964
+        },
+        {
+          "layer": "normal",
+          "midi": 26,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_26_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 26,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_26_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 26,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_26_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 26,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_26_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 28,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_28_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 28,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_28_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 28,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_28_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 28,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_28_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 31,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_31_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 31,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_31_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 31,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_31_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 31,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_31_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18981
+        },
+        {
+          "layer": "normal",
+          "midi": 34,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_34_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 34,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_34_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 34,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_34_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 34,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_34_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 37,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_37_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18963
+        },
+        {
+          "layer": "normal",
+          "midi": 37,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_37_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18960
+        },
+        {
+          "layer": "normal",
+          "midi": 37,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_37_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 37,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_37_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_40_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_40_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18963
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_40_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18974
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_40_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18974
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_43_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_43_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_43_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_43_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_46_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_46_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_46_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_46_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_49_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_49_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_49_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_49_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_52_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_52_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_52_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_52_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_55_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_55_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_55_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_55_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_58_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_58_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_58_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_58_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-di/ord_62_v0_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-di/ord_62_v0_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 62,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/bass-di/ord_62_v1_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 62,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/bass-di/ord_62_v1_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        }
+      ]
+    },
+    "drums-acoustic": {
+      "id": "drums-acoustic",
+      "sampleCount": 61,
+      "totalBytes": 566926,
+      "samples": [
+        {
+          "layer": "drum",
+          "midi": 36,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/kick_v0_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.75,
+          "bytes": 7977
+        },
+        {
+          "layer": "drum",
+          "midi": 36,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/kick_v0_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.75,
+          "bytes": 8000
+        },
+        {
+          "layer": "drum",
+          "midi": 36,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/kick_v1_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.75,
+          "bytes": 7952
+        },
+        {
+          "layer": "drum",
+          "midi": 36,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/drums-acoustic/kick_v1_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.75,
+          "bytes": 8011
+        },
+        {
+          "layer": "drum",
+          "midi": 36,
+          "velLayer": 2,
+          "rr": 0,
+          "path": "samples/drums-acoustic/kick_v2_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.75,
+          "bytes": 7960
+        },
+        {
+          "layer": "drum",
+          "midi": 36,
+          "velLayer": 2,
+          "rr": 1,
+          "path": "samples/drums-acoustic/kick_v2_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.75,
+          "bytes": 7972
+        },
+        {
+          "layer": "drum",
+          "midi": 37,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/stick_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.4,
+          "bytes": 4575
+        },
+        {
+          "layer": "drum",
+          "midi": 37,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/stick_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.4,
+          "bytes": 4591
+        },
+        {
+          "layer": "drum",
+          "midi": 38,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/snare_v0_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.7,
+          "bytes": 7626
+        },
+        {
+          "layer": "drum",
+          "midi": 38,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/snare_v0_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.7,
+          "bytes": 7632
+        },
+        {
+          "layer": "drum",
+          "midi": 38,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/snare_v1_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.75,
+          "bytes": 7961
+        },
+        {
+          "layer": "drum",
+          "midi": 38,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/drums-acoustic/snare_v1_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.75,
+          "bytes": 7981
+        },
+        {
+          "layer": "drum",
+          "midi": 38,
+          "velLayer": 2,
+          "rr": 0,
+          "path": "samples/drums-acoustic/snare_v2_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.783,
+          "bytes": 8412
+        },
+        {
+          "layer": "drum",
+          "midi": 38,
+          "velLayer": 2,
+          "rr": 1,
+          "path": "samples/drums-acoustic/snare_v2_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.776,
+          "bytes": 8440
+        },
+        {
+          "layer": "drum",
+          "midi": 39,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/clap_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.45,
+          "bytes": 4915
+        },
+        {
+          "layer": "drum",
+          "midi": 39,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/clap_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.45,
+          "bytes": 4906
+        },
+        {
+          "layer": "drum",
+          "midi": 42,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/hhc_v0_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.35,
+          "bytes": 3887
+        },
+        {
+          "layer": "drum",
+          "midi": 42,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/hhc_v0_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.35,
+          "bytes": 3890
+        },
+        {
+          "layer": "drum",
+          "midi": 42,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/hhc_v1_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.4,
+          "bytes": 4521
+        },
+        {
+          "layer": "drum",
+          "midi": 42,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/drums-acoustic/hhc_v1_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.4,
+          "bytes": 4572
+        },
+        {
+          "layer": "drum",
+          "midi": 42,
+          "velLayer": 2,
+          "rr": 0,
+          "path": "samples/drums-acoustic/hhc_v2_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.45,
+          "bytes": 4939
+        },
+        {
+          "layer": "drum",
+          "midi": 42,
+          "velLayer": 2,
+          "rr": 1,
+          "path": "samples/drums-acoustic/hhc_v2_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.45,
+          "bytes": 4928
+        },
+        {
+          "layer": "drum",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/tomlo_v0_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.9,
+          "bytes": 9679
+        },
+        {
+          "layer": "drum",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/tomlo_v0_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.9,
+          "bytes": 9679
+        },
+        {
+          "layer": "drum",
+          "midi": 43,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/tomlo_v1_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.95,
+          "bytes": 10033
+        },
+        {
+          "layer": "drum",
+          "midi": 43,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/drums-acoustic/tomlo_v1_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.95,
+          "bytes": 10040
+        },
+        {
+          "layer": "drum",
+          "midi": 44,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/hhp_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.35,
+          "bytes": 3901
+        },
+        {
+          "layer": "drum",
+          "midi": 44,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/hhp_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.35,
+          "bytes": 3878
+        },
+        {
+          "layer": "drum",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/hho_r0.ogg",
+          "channels": 2,
+          "durationSec": 1.4,
+          "bytes": 14711
+        },
+        {
+          "layer": "drum",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/hho_r1.ogg",
+          "channels": 2,
+          "durationSec": 1.4,
+          "bytes": 14726
+        },
+        {
+          "layer": "drum",
+          "midi": 46,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/hho_loose.ogg",
+          "channels": 2,
+          "durationSec": 0.746,
+          "bytes": 8007
+        },
+        {
+          "layer": "drum",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/tomhi_v0_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.85,
+          "bytes": 9021
+        },
+        {
+          "layer": "drum",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/tomhi_v0_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.85,
+          "bytes": 9065
+        },
+        {
+          "layer": "drum",
+          "midi": 48,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/tomhi_v1_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.9,
+          "bytes": 9679
+        },
+        {
+          "layer": "drum",
+          "midi": 48,
+          "velLayer": 1,
+          "rr": 1,
+          "path": "samples/drums-acoustic/tomhi_v1_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.9,
+          "bytes": 9679
+        },
+        {
+          "layer": "drum",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/crash1_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.2,
+          "bytes": 22802
+        },
+        {
+          "layer": "drum",
+          "midi": 49,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/crash1_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 24852
+        },
+        {
+          "layer": "drum",
+          "midi": 51,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/ride_v0.ogg",
+          "channels": 2,
+          "durationSec": 1.6,
+          "bytes": 16741
+        },
+        {
+          "layer": "drum",
+          "midi": 51,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/ride_v1.ogg",
+          "channels": 2,
+          "durationSec": 1.8,
+          "bytes": 18800
+        },
+        {
+          "layer": "drum",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/china_v0.ogg",
+          "channels": 2,
+          "durationSec": 2,
+          "bytes": 20836
+        },
+        {
+          "layer": "drum",
+          "midi": 52,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/china_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.1,
+          "bytes": 21880
+        },
+        {
+          "layer": "drum",
+          "midi": 53,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/bell_v0.ogg",
+          "channels": 2,
+          "durationSec": 1.5,
+          "bytes": 15724
+        },
+        {
+          "layer": "drum",
+          "midi": 53,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/bell_v1.ogg",
+          "channels": 2,
+          "durationSec": 1.6,
+          "bytes": 16776
+        },
+        {
+          "layer": "drum",
+          "midi": 54,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/tamb_v0.ogg",
+          "channels": 2,
+          "durationSec": 0.55,
+          "bytes": 5931
+        },
+        {
+          "layer": "drum",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/splash_v0.ogg",
+          "channels": 2,
+          "durationSec": 1.4,
+          "bytes": 14755
+        },
+        {
+          "layer": "drum",
+          "midi": 56,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/cowbell_v0.ogg",
+          "channels": 2,
+          "durationSec": 0.65,
+          "bytes": 6934
+        },
+        {
+          "layer": "drum",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/crash2_v0.ogg",
+          "channels": 2,
+          "durationSec": 2,
+          "bytes": 20717
+        },
+        {
+          "layer": "drum",
+          "midi": 57,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/drums-acoustic/crash2_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.2,
+          "bytes": 22849
+        },
+        {
+          "layer": "drum",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/bongo_hi_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.5,
+          "bytes": 5543
+        },
+        {
+          "layer": "drum",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/bongo_hi_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.5,
+          "bytes": 5566
+        },
+        {
+          "layer": "drum",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/conga_mute_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.45,
+          "bytes": 4924
+        },
+        {
+          "layer": "drum",
+          "midi": 63,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/conga_open_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.65,
+          "bytes": 7003
+        },
+        {
+          "layer": "drum",
+          "midi": 63,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/conga_open_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.65,
+          "bytes": 6987
+        },
+        {
+          "layer": "drum",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/cabasa_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.4,
+          "bytes": 4540
+        },
+        {
+          "layer": "drum",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/cabasa_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.4,
+          "bytes": 4526
+        },
+        {
+          "layer": "drum",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/shaker_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.265,
+          "bytes": 3161
+        },
+        {
+          "layer": "drum",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/shaker_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.123,
+          "bytes": 1746
+        },
+        {
+          "layer": "drum",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/wood_r0.ogg",
+          "channels": 2,
+          "durationSec": 0.35,
+          "bytes": 3920
+        },
+        {
+          "layer": "drum",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/drums-acoustic/wood_r1.ogg",
+          "channels": 2,
+          "durationSec": 0.35,
+          "bytes": 3889
+        },
+        {
+          "layer": "drum",
+          "midi": 80,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/tri_mute.ogg",
+          "channels": 2,
+          "durationSec": 0.45,
+          "bytes": 5004
+        },
+        {
+          "layer": "drum",
+          "midi": 81,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/drums-acoustic/tri_open.ogg",
+          "channels": 2,
+          "durationSec": 1.6,
+          "bytes": 16774
+        }
+      ]
+    },
+    "piano-grand": {
+      "id": "piano-grand",
+      "sampleCount": 40,
+      "totalBytes": 897502,
+      "samples": [
+        {
+          "layer": "normal",
+          "midi": 22,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_22_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22466
+        },
+        {
+          "layer": "normal",
+          "midi": 22,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_22_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22470
+        },
+        {
+          "layer": "normal",
+          "midi": 24,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_24_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22438
+        },
+        {
+          "layer": "normal",
+          "midi": 24,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_24_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22428
+        },
+        {
+          "layer": "normal",
+          "midi": 26,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_26_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22425
+        },
+        {
+          "layer": "normal",
+          "midi": 26,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_26_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22435
+        },
+        {
+          "layer": "normal",
+          "midi": 34,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_34_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22423
+        },
+        {
+          "layer": "normal",
+          "midi": 34,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_34_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22390
+        },
+        {
+          "layer": "normal",
+          "midi": 36,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_36_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22362
+        },
+        {
+          "layer": "normal",
+          "midi": 36,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_36_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22395
+        },
+        {
+          "layer": "normal",
+          "midi": 38,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_38_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22410
+        },
+        {
+          "layer": "normal",
+          "midi": 38,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_38_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22469
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_46_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22468
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_46_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22455
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_48_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22417
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_48_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22458
+        },
+        {
+          "layer": "normal",
+          "midi": 50,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_50_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22468
+        },
+        {
+          "layer": "normal",
+          "midi": 50,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_50_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22448
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_58_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22468
+        },
+        {
+          "layer": "normal",
+          "midi": 58,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_58_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22450
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_60_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22470
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_60_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22418
+        },
+        {
+          "layer": "normal",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_62_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22468
+        },
+        {
+          "layer": "normal",
+          "midi": 62,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_62_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22442
+        },
+        {
+          "layer": "normal",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_70_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22469
+        },
+        {
+          "layer": "normal",
+          "midi": 70,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_70_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22470
+        },
+        {
+          "layer": "normal",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_72_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22458
+        },
+        {
+          "layer": "normal",
+          "midi": 72,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_72_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22429
+        },
+        {
+          "layer": "normal",
+          "midi": 74,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_74_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22388
+        },
+        {
+          "layer": "normal",
+          "midi": 74,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_74_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22465
+        },
+        {
+          "layer": "normal",
+          "midi": 82,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_82_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22405
+        },
+        {
+          "layer": "normal",
+          "midi": 82,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_82_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22383
+        },
+        {
+          "layer": "normal",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_84_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22391
+        },
+        {
+          "layer": "normal",
+          "midi": 84,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_84_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22434
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_86_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22386
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_86_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22437
+        },
+        {
+          "layer": "normal",
+          "midi": 94,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_94_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22469
+        },
+        {
+          "layer": "normal",
+          "midi": 94,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_94_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22470
+        },
+        {
+          "layer": "normal",
+          "midi": 96,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_96_v0.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22470
+        },
+        {
+          "layer": "normal",
+          "midi": 96,
+          "velLayer": 1,
+          "rr": 0,
+          "path": "samples/piano-grand/pno_96_v1.ogg",
+          "channels": 2,
+          "durationSec": 2.4,
+          "bytes": 22437
+        }
+      ]
+    },
+    "strings-bowed": {
+      "id": "strings-bowed",
+      "sampleCount": 17,
+      "totalBytes": 322467,
+      "samples": [
+        {
+          "layer": "normal",
+          "midi": 36,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_36.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18975
+        },
+        {
+          "layer": "normal",
+          "midi": 39,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_39.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 42,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_42.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18966
+        },
+        {
+          "layer": "normal",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_45.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_48.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 51,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_51.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 54,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_54.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18929
+        },
+        {
+          "layer": "normal",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_57.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_60.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 63,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_63.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 66,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_66.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_69.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_72.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 75,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_75.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 78,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_78.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18964
+        },
+        {
+          "layer": "normal",
+          "midi": 81,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_81.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18980
+        },
+        {
+          "layer": "normal",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-bowed/str_84.ogg",
+          "channels": 1,
+          "durationSec": 2.6,
+          "bytes": 18873
+        }
+      ]
+    },
+    "winds-studio": {
+      "id": "winds-studio",
+      "sampleCount": 63,
+      "totalBytes": 992293,
+      "samples": [
+        {
+          "layer": "bassoon",
+          "midi": 34,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_22.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15366
+        },
+        {
+          "layer": "bassoon",
+          "midi": 37,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_25.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 41,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_29.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_33.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_34.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_36.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_43.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_48.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 63,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_51.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 68,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_56.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_57.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "bassoon",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_60.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15341
+        },
+        {
+          "layer": "bassoon",
+          "midi": 75,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/bsn_63.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "clarinet",
+          "midi": 50,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_38.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "clarinet",
+          "midi": 53,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_41.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "clarinet",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_46.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "clarinet",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_50.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "clarinet",
+          "midi": 65,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_53.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "clarinet",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_58.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "clarinet",
+          "midi": 74,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_62.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "clarinet",
+          "midi": 77,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_65.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "clarinet",
+          "midi": 82,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_70.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "clarinet",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_74.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16039
+        },
+        {
+          "layer": "clarinet",
+          "midi": 90,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/clar_78.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "flute",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_48.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "flute",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_52.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "flute",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_57.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16096
+        },
+        {
+          "layer": "flute",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_60.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16087
+        },
+        {
+          "layer": "flute",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_64.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "flute",
+          "midi": 81,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_69.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "flute",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_72.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16055
+        },
+        {
+          "layer": "flute",
+          "midi": 88,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_76.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16048
+        },
+        {
+          "layer": "flute",
+          "midi": 93,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_81.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16088
+        },
+        {
+          "layer": "flute",
+          "midi": 96,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/cflute_84.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16055
+        },
+        {
+          "layer": "harmonica",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/harm_48.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15331
+        },
+        {
+          "layer": "harmonica",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/harm_52.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "harmonica",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/harm_60.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15389
+        },
+        {
+          "layer": "harmonica",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/harm_64.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15399
+        },
+        {
+          "layer": "harmonica",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/harm_67.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15372
+        },
+        {
+          "layer": "harmonica",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/harm_72.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15382
+        },
+        {
+          "layer": "harmonica",
+          "midi": 88,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/harm_76.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "harmonica",
+          "midi": 91,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/harm_79.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15328
+        },
+        {
+          "layer": "harmonica",
+          "midi": 96,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/harm_84.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "oboe",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/oboe_46.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "oboe",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/oboe_50.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "oboe",
+          "midi": 65,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/oboe_53.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "oboe",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/oboe_58.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "oboe",
+          "midi": 74,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/oboe_62.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "oboe",
+          "midi": 77,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/oboe_65.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15374
+        },
+        {
+          "layer": "oboe",
+          "midi": 82,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/oboe_70.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15403
+        },
+        {
+          "layer": "oboe",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/oboe_74.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15320
+        },
+        {
+          "layer": "oboe",
+          "midi": 89,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/oboe_77.ogg",
+          "channels": 1,
+          "durationSec": 2.1,
+          "bytes": 15378
+        },
+        {
+          "layer": "sax",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_34.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "sax",
+          "midi": 50,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_38.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "sax",
+          "midi": 54,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_42.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "sax",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_46.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "sax",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_50.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "sax",
+          "midi": 66,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_54.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "sax",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_58.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "sax",
+          "midi": 74,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_62.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16078
+        },
+        {
+          "layer": "sax",
+          "midi": 78,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_66.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "sax",
+          "midi": 82,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_70.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16108
+        },
+        {
+          "layer": "sax",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/winds-studio/sax_74.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        }
+      ]
+    },
+    "agtr-nylon": {
+      "id": "agtr-nylon",
+      "sampleCount": 17,
+      "totalBytes": 1399303,
+      "samples": [
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_40.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 122883
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_43.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 122348
+        },
+        {
+          "layer": "normal",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_45.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 122471
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_48.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 97009
+        },
+        {
+          "layer": "normal",
+          "midi": 50,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_50.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 120701
+        },
+        {
+          "layer": "normal",
+          "midi": 53,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_53.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 103480
+        },
+        {
+          "layer": "normal",
+          "midi": 56,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_56.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 79319
+        },
+        {
+          "layer": "normal",
+          "midi": 59,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_59.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 61734
+        },
+        {
+          "layer": "normal",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_62.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 80992
+        },
+        {
+          "layer": "normal",
+          "midi": 65,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_65.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 84382
+        },
+        {
+          "layer": "normal",
+          "midi": 67,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_67.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 71824
+        },
+        {
+          "layer": "normal",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_69.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 104527
+        },
+        {
+          "layer": "normal",
+          "midi": 71,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_71.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 57831
+        },
+        {
+          "layer": "normal",
+          "midi": 74,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_74.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 47330
+        },
+        {
+          "layer": "normal",
+          "midi": 77,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_77.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 50703
+        },
+        {
+          "layer": "normal",
+          "midi": 80,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_80.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 37387
+        },
+        {
+          "layer": "normal",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/agtr-nylon/nyl_84.flac",
+          "channels": 1,
+          "durationSec": 2.5,
+          "bytes": 34382
+        }
+      ]
+    },
+    "bass-picked": {
+      "id": "bass-picked",
+      "sampleCount": 22,
+      "totalBytes": 386120,
+      "samples": [
+        {
+          "layer": "normal",
+          "midi": 28,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_28_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 28,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_28_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 33,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_33_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17550
+        },
+        {
+          "layer": "normal",
+          "midi": 33,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_33_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17508
+        },
+        {
+          "layer": "normal",
+          "midi": 36,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_36_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17512
+        },
+        {
+          "layer": "normal",
+          "midi": 36,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_36_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17548
+        },
+        {
+          "layer": "normal",
+          "midi": 39,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_39_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 39,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_39_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17549
+        },
+        {
+          "layer": "normal",
+          "midi": 42,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_42_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17540
+        },
+        {
+          "layer": "normal",
+          "midi": 42,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_42_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_45_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17539
+        },
+        {
+          "layer": "normal",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_45_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17548
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_48_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_48_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 51,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_51_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 51,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_51_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17546
+        },
+        {
+          "layer": "normal",
+          "midi": 54,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_54_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 54,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_54_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_57_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_57_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-picked/pick_60_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-picked/pick_60_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        }
+      ]
+    },
+    "bass-slap": {
+      "id": "bass-slap",
+      "sampleCount": 24,
+      "totalBytes": 403509,
+      "samples": [
+        {
+          "layer": "normal",
+          "midi": 23,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_23_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16815
+        },
+        {
+          "layer": "normal",
+          "midi": 23,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_23_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 26,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_26_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 26,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_26_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 28,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_28_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16824
+        },
+        {
+          "layer": "normal",
+          "midi": 28,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_28_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16751
+        },
+        {
+          "layer": "normal",
+          "midi": 31,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_31_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 31,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_31_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 34,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_34_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 34,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_34_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 37,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_37_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16777
+        },
+        {
+          "layer": "normal",
+          "midi": 37,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_37_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16789
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_40_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16783
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_40_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16805
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_43_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16802
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_43_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_46_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_46_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_49_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_49_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16818
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_52_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_52_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-slap/slap_55_r0.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        },
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 1,
+          "path": "samples/bass-slap/slap_55_r1.ogg",
+          "channels": 1,
+          "durationSec": 2.3,
+          "bytes": 16823
+        }
+      ]
+    },
+    "bass-upright": {
+      "id": "bass-upright",
+      "sampleCount": 14,
+      "totalBytes": 196961,
+      "samples": [
+        {
+          "layer": "normal",
+          "midi": 28,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_lo_28.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16111
+        },
+        {
+          "layer": "normal",
+          "midi": 30,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_lo_30.ogg",
+          "channels": 1,
+          "durationSec": 1.369,
+          "bytes": 10122
+        },
+        {
+          "layer": "normal",
+          "midi": 31,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_lo_31.ogg",
+          "channels": 1,
+          "durationSec": 0.924,
+          "bytes": 6971
+        },
+        {
+          "layer": "normal",
+          "midi": 34,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_lo_34.ogg",
+          "channels": 1,
+          "durationSec": 1.891,
+          "bytes": 13841
+        },
+        {
+          "layer": "normal",
+          "midi": 36,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_lo_36.ogg",
+          "channels": 1,
+          "durationSec": 1.418,
+          "bytes": 10548
+        },
+        {
+          "layer": "normal",
+          "midi": 38,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_lo_38.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16055
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_28.ogg",
+          "channels": 1,
+          "durationSec": 1.612,
+          "bytes": 11826
+        },
+        {
+          "layer": "normal",
+          "midi": 42,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_30.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16099
+        },
+        {
+          "layer": "normal",
+          "midi": 44,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_32.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "normal",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_33.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "normal",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_37.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16101
+        },
+        {
+          "layer": "normal",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_40.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "normal",
+          "midi": 56,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_44.ogg",
+          "channels": 1,
+          "durationSec": 2.016,
+          "bytes": 14835
+        },
+        {
+          "layer": "normal",
+          "midi": 59,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/bass-upright/up_47.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        }
+      ]
+    },
+    "strings-violin": {
+      "id": "strings-violin",
+      "sampleCount": 15,
+      "totalBytes": 262915,
+      "samples": [
+        {
+          "layer": "normal",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_55.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17560
+        },
+        {
+          "layer": "normal",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_57.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17539
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_60.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17517
+        },
+        {
+          "layer": "normal",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_64.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17551
+        },
+        {
+          "layer": "normal",
+          "midi": 67,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_67.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17495
+        },
+        {
+          "layer": "normal",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_69.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17556
+        },
+        {
+          "layer": "normal",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_72.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17556
+        },
+        {
+          "layer": "normal",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_76.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17509
+        },
+        {
+          "layer": "normal",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_79.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17517
+        },
+        {
+          "layer": "normal",
+          "midi": 81,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_81.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17497
+        },
+        {
+          "layer": "normal",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_84.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17498
+        },
+        {
+          "layer": "normal",
+          "midi": 88,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_88.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17550
+        },
+        {
+          "layer": "normal",
+          "midi": 91,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_91.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17504
+        },
+        {
+          "layer": "normal",
+          "midi": 93,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_93.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17528
+        },
+        {
+          "layer": "normal",
+          "midi": 96,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-violin/vln_96.ogg",
+          "channels": 1,
+          "durationSec": 2.4,
+          "bytes": 17538
+        }
+      ]
+    },
+    "strings-ensemble": {
+      "id": "strings-ensemble",
+      "sampleCount": 19,
+      "totalBytes": 443856,
+      "samples": [
+        {
+          "layer": "normal",
+          "midi": 36,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_24.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23307
+        },
+        {
+          "layer": "normal",
+          "midi": 40,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_28.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23331
+        },
+        {
+          "layer": "normal",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_31.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23378
+        },
+        {
+          "layer": "normal",
+          "midi": 47,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_35.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23379
+        },
+        {
+          "layer": "normal",
+          "midi": 50,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_38.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23313
+        },
+        {
+          "layer": "normal",
+          "midi": 53,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_41.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23336
+        },
+        {
+          "layer": "normal",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_45.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23378
+        },
+        {
+          "layer": "normal",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_48.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23378
+        },
+        {
+          "layer": "normal",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_hi_50.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23378
+        },
+        {
+          "layer": "normal",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_52.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23377
+        },
+        {
+          "layer": "normal",
+          "midi": 66,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_hi_54.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23378
+        },
+        {
+          "layer": "normal",
+          "midi": 67,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_55.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23313
+        },
+        {
+          "layer": "normal",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_hi_57.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23379
+        },
+        {
+          "layer": "normal",
+          "midi": 71,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_lo_59.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23360
+        },
+        {
+          "layer": "normal",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_hi_60.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23379
+        },
+        {
+          "layer": "normal",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_hi_64.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23378
+        },
+        {
+          "layer": "normal",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_hi_67.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23378
+        },
+        {
+          "layer": "normal",
+          "midi": 83,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_hi_71.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23378
+        },
+        {
+          "layer": "normal",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/strings-ensemble/ens_hi_74.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23358
+        }
+      ]
+    },
+    "brass-studio": {
+      "id": "brass-studio",
+      "sampleCount": 38,
+      "totalBytes": 611592,
+      "samples": [
+        {
+          "layer": "horn",
+          "midi": 36,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_24.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16057
+        },
+        {
+          "layer": "horn",
+          "midi": 39,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_27.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "horn",
+          "midi": 43,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_31.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "horn",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_34.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "horn",
+          "midi": 50,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_38.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "horn",
+          "midi": 53,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_41.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "horn",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_45.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "horn",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_48.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "horn",
+          "midi": 74,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_hi_74.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "horn",
+          "midi": 77,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/hrn_hi_77.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trombone",
+          "midi": 34,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_22.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trombone",
+          "midi": 37,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_25.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16048
+        },
+        {
+          "layer": "trombone",
+          "midi": 39,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_27.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trombone",
+          "midi": 41,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_29.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trombone",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_34.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trombone",
+          "midi": 50,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_38.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trombone",
+          "midi": 53,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_41.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trombone",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_48.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16104
+        },
+        {
+          "layer": "trombone",
+          "midi": 61,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_49.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trombone",
+          "midi": 63,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_51.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trombone",
+          "midi": 65,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tbn_53.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "trumpet",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_45.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16065
+        },
+        {
+          "layer": "trumpet",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_48.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16045
+        },
+        {
+          "layer": "trumpet",
+          "midi": 63,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_51.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16030
+        },
+        {
+          "layer": "trumpet",
+          "midi": 65,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_53.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16072
+        },
+        {
+          "layer": "trumpet",
+          "midi": 67,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_55.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16066
+        },
+        {
+          "layer": "trumpet",
+          "midi": 70,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_58.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16022
+        },
+        {
+          "layer": "trumpet",
+          "midi": 74,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_62.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16088
+        },
+        {
+          "layer": "trumpet",
+          "midi": 77,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_65.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16043
+        },
+        {
+          "layer": "trumpet",
+          "midi": 81,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_69.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16086
+        },
+        {
+          "layer": "trumpet",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tpt_72.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16041
+        },
+        {
+          "layer": "tuba",
+          "midi": 34,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tba_22.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "tuba",
+          "midi": 39,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tba_27.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "tuba",
+          "midi": 41,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tba_29.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "tuba",
+          "midi": 46,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tba_34.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "tuba",
+          "midi": 50,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tba_38.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "tuba",
+          "midi": 53,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tba_41.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        },
+        {
+          "layer": "tuba",
+          "midi": 58,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/brass-studio/tba_46.ogg",
+          "channels": 1,
+          "durationSec": 2.2,
+          "bytes": 16113
+        }
+      ]
+    },
+    "mallets-harp": {
+      "id": "mallets-harp",
+      "sampleCount": 49,
+      "totalBytes": 949274,
+      "samples": [
+        {
+          "layer": "glock",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/glock_67.ogg",
+          "channels": 2,
+          "durationSec": 1.8,
+          "bytes": 16825
+        },
+        {
+          "layer": "glock",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/glock_72.ogg",
+          "channels": 2,
+          "durationSec": 1.8,
+          "bytes": 16862
+        },
+        {
+          "layer": "glock",
+          "midi": 91,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/glock_79.ogg",
+          "channels": 2,
+          "durationSec": 1.8,
+          "bytes": 16894
+        },
+        {
+          "layer": "glock",
+          "midi": 96,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/glock_84.ogg",
+          "channels": 2,
+          "durationSec": 1.8,
+          "bytes": 16912
+        },
+        {
+          "layer": "glock",
+          "midi": 103,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/glock_91.ogg",
+          "channels": 2,
+          "durationSec": 1.8,
+          "bytes": 16877
+        },
+        {
+          "layer": "glock",
+          "midi": 108,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/glock_96.ogg",
+          "channels": 2,
+          "durationSec": 1.285,
+          "bytes": 12184
+        },
+        {
+          "layer": "harp",
+          "midi": 35,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_35.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23354
+        },
+        {
+          "layer": "harp",
+          "midi": 38,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_38.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23305
+        },
+        {
+          "layer": "harp",
+          "midi": 41,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_41.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23320
+        },
+        {
+          "layer": "harp",
+          "midi": 45,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_45.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23332
+        },
+        {
+          "layer": "harp",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_48.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23309
+        },
+        {
+          "layer": "harp",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_52.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23337
+        },
+        {
+          "layer": "harp",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_55.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23379
+        },
+        {
+          "layer": "harp",
+          "midi": 59,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_59.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23313
+        },
+        {
+          "layer": "harp",
+          "midi": 62,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_62.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23320
+        },
+        {
+          "layer": "harp",
+          "midi": 65,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_65.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23313
+        },
+        {
+          "layer": "harp",
+          "midi": 69,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_69.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23342
+        },
+        {
+          "layer": "harp",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_72.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23333
+        },
+        {
+          "layer": "harp",
+          "midi": 76,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_76.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23299
+        },
+        {
+          "layer": "harp",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_79.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23293
+        },
+        {
+          "layer": "harp",
+          "midi": 83,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_83.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23259
+        },
+        {
+          "layer": "harp",
+          "midi": 86,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_86.ogg",
+          "channels": 2,
+          "durationSec": 2.365,
+          "bytes": 22045
+        },
+        {
+          "layer": "harp",
+          "midi": 89,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_89.ogg",
+          "channels": 2,
+          "durationSec": 2.15,
+          "bytes": 19953
+        },
+        {
+          "layer": "harp",
+          "midi": 93,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_93.ogg",
+          "channels": 2,
+          "durationSec": 2.379,
+          "bytes": 22269
+        },
+        {
+          "layer": "harp",
+          "midi": 95,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/harp_95.ogg",
+          "channels": 2,
+          "durationSec": 2.5,
+          "bytes": 23321
+        },
+        {
+          "layer": "marimba",
+          "midi": 41,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_29.ogg",
+          "channels": 2,
+          "durationSec": 1.4,
+          "bytes": 13187
+        },
+        {
+          "layer": "marimba",
+          "midi": 48,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_36.ogg",
+          "channels": 2,
+          "durationSec": 1.4,
+          "bytes": 13189
+        },
+        {
+          "layer": "marimba",
+          "midi": 55,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_43.ogg",
+          "channels": 2,
+          "durationSec": 1.4,
+          "bytes": 13314
+        },
+        {
+          "layer": "marimba",
+          "midi": 59,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_47.ogg",
+          "channels": 2,
+          "durationSec": 1.4,
+          "bytes": 13314
+        },
+        {
+          "layer": "marimba",
+          "midi": 65,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_53.ogg",
+          "channels": 2,
+          "durationSec": 1.4,
+          "bytes": 13314
+        },
+        {
+          "layer": "marimba",
+          "midi": 72,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_60.ogg",
+          "channels": 2,
+          "durationSec": 1.4,
+          "bytes": 13314
+        },
+        {
+          "layer": "marimba",
+          "midi": 79,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_67.ogg",
+          "channels": 2,
+          "durationSec": 1.177,
+          "bytes": 11285
+        },
+        {
+          "layer": "marimba",
+          "midi": 83,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_71.ogg",
+          "channels": 2,
+          "durationSec": 1.118,
+          "bytes": 10722
+        },
+        {
+          "layer": "marimba",
+          "midi": 89,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_77.ogg",
+          "channels": 2,
+          "durationSec": 1.281,
+          "bytes": 12158
+        },
+        {
+          "layer": "marimba",
+          "midi": 96,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/mar_84.ogg",
+          "channels": 2,
+          "durationSec": 1.163,
+          "bytes": 11085
+        },
+        {
+          "layer": "timpani",
+          "midi": 42,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/timp_36.ogg",
+          "channels": 2,
+          "durationSec": 2,
+          "bytes": 18802
+        },
+        {
+          "layer": "timpani",
+          "midi": 47,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/timp_41.ogg",
+          "channels": 2,
+          "durationSec": 2,
+          "bytes": 18802
+        },
+        {
+          "layer": "timpani",
+          "midi": 49,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/timp_45.ogg",
+          "channels": 2,
+          "durationSec": 2,
+          "bytes": 18802
+        },
+        {
+          "layer": "timpani",
+          "midi": 52,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/timp_50.ogg",
+          "channels": 2,
+          "durationSec": 2,
+          "bytes": 18803
+        },
+        {
+          "layer": "vibes",
+          "midi": 57,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_45.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21441
+        },
+        {
+          "layer": "vibes",
+          "midi": 60,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_48.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21535
+        },
+        {
+          "layer": "vibes",
+          "midi": 64,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_52.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21558
+        },
+        {
+          "layer": "vibes",
+          "midi": 67,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_55.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21471
+        },
+        {
+          "layer": "vibes",
+          "midi": 71,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_59.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21540
+        },
+        {
+          "layer": "vibes",
+          "midi": 74,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_62.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21527
+        },
+        {
+          "layer": "vibes",
+          "midi": 77,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_65.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21509
+        },
+        {
+          "layer": "vibes",
+          "midi": 81,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_69.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21558
+        },
+        {
+          "layer": "vibes",
+          "midi": 84,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_72.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21535
+        },
+        {
+          "layer": "vibes",
+          "midi": 88,
+          "velLayer": 0,
+          "rr": 0,
+          "path": "samples/mallets-harp/vibes_76.ogg",
+          "channels": 2,
+          "durationSec": 2.3,
+          "bytes": 21559
+        }
+      ]
+    }
+  }
+}

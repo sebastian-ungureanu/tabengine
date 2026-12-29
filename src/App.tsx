@@ -8,9 +8,13 @@ import InstrumentIcon from './components/InstrumentIcon';
 import type { KeyboardViewRef, VisualizerMode } from './components/KeyboardView';
 import PracticePopover, { type SpeedTrainerState } from './components/PracticePopover';
 import { StudioSelect, type StudioSelectGroup, type StudioSelectOption } from './components/StudioSelect';
+import { StudioTrackControls } from './components/StudioTrackControls';
 import type { NoteDetailSnapshot } from './components/TechniqueDetailEditor';
 import TimelineView, { type TimelineViewRef, type TrackSettings } from './components/TimelineView';
 import { ToolbarButton, ToolbarTooltipPortalProvider } from './components/ToolbarButton';
+import { StudioAudioEngine, type StudioEngineSnapshot } from './audio/StudioAudioEngine';
+import { TABENGINE_BUNDLE_EXTENSION, TABENGINE_BUNDLE_MIME } from './audio/storage/tabengineBundle';
+import type { AudioPlaybackMode, StoredTrackStem } from './audio/types';
 import { assetPath } from './utils/assetPaths';
 import {
   fetchAlbumArt,
@@ -1314,6 +1318,7 @@ function App() {
   const toolbarFileInputRef = useRef<HTMLInputElement>(null);
   const deleteTrackDialogRef = useRef<HTMLDialogElement>(null);
   const addTrackDialogRef = useRef<HTMLDialogElement>(null);
+  const studioWarningDialogRef = useRef<HTMLDialogElement>(null);
   const [tooltipPortal, setTooltipPortal] = useState<HTMLDivElement | null>(null);
   const practicePopoverId = useId();
   const savePopoverId = useId();
@@ -1339,7 +1344,10 @@ function App() {
     fallbackTitle?: string;
     fileName?: string;
     markDirty?: boolean;
+    bundleStems?: StoredTrackStem[];
   } | null>(null);
+  const studioEngineRef = useRef<StudioAudioEngine | null>(null);
+  const advanceSpeedTrainerOnLoopWrapRef = useRef<() => void>(() => {});
   const undoStackRef = useRef<ScoreHistoryEntry[]>([]);
   const redoStackRef = useRef<ScoreHistoryEntry[]>([]);
   const pendingHistoryRestoreRef = useRef<ScoreHistoryEntry | null>(null);
@@ -1461,6 +1469,17 @@ function App() {
   const [selectedBeatExpression, setSelectedBeatExpression] = useState<BeatExpressionSnapshot | null>(null);
   const [isNewSongDialogOpen, setIsNewSongDialogOpen] = useState(false);
   const [isTunerDialogOpen, setIsTunerDialogOpen] = useState(false);
+  const [pendingStudioWarningAction, setPendingStudioWarningAction] = useState<
+    'activate-studio' | 'render-all' | null
+  >(null);
+  const [studioWarningDontShowAgain, setStudioWarningDontShowAgain] = useState(false);
+  const [isStudioWarningDismissed, setIsStudioWarningDismissed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('tabengine:studio-warning-dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [lastAutosavedAt, setLastAutosavedAt] = useState<number | null>(null);
@@ -1487,6 +1506,21 @@ function App() {
     loopsPerStep: 2,
     currentPercent: 70,
     completedLoopsInStep: 0
+  });
+  const [studioSnapshot, setStudioSnapshot] = useState<StudioEngineSnapshot>({
+    playbackMode: 'classic',
+    activeBackendName: 'Tab Engine Web Studio (NAM WASM)',
+    hasNativeVstHost: false,
+    totalTrackCount: 0,
+    renderedTrackCount: 0,
+    staleTrackCount: 0,
+    allTracksRendered: false,
+    hasAnyRenderedStem: false,
+    isRenderingAny: false,
+    activeRenderTrackIndex: null,
+    queuedCount: 0,
+    estimatedBundleBytes: 0,
+    trackStates: {}
   });
 
   // Draft values for numeric inputs so typing multi-digit numbers doesn't clamp on the first digit
@@ -1862,6 +1896,7 @@ function App() {
         event.key === 'Escape' &&
         !deleteTrackDialogRef.current?.open &&
         !addTrackDialogRef.current?.open &&
+        !studioWarningDialogRef.current?.open &&
         !isNewSongDialogOpen &&
         !isTunerDialogOpen
       ) {
@@ -1926,6 +1961,19 @@ function App() {
       dialog.close();
     }
   }, [isAddTrackDialogOpen]);
+
+  useEffect(() => {
+    const dialog = studioWarningDialogRef.current;
+    if (!dialog) return;
+
+    if (pendingStudioWarningAction !== null) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  }, [pendingStudioWarningAction]);
 
   const clearPendingFretInput = useCallback(() => {
     if (pendingFretInputRef.current !== null) {
@@ -2710,7 +2758,13 @@ function App() {
 
   const loadScoreSource = useCallback((
     source: unknown,
-    options?: { id?: string; fallbackTitle?: string; fileName?: string; markDirty?: boolean }
+    options?: {
+      id?: string;
+      fallbackTitle?: string;
+      fileName?: string;
+      markDirty?: boolean;
+      bundleStems?: StoredTrackStem[];
+    }
   ) => {
     if (!editorRef.current) return;
 
@@ -2733,7 +2787,8 @@ function App() {
       source: cloneScoreSource(resolvedSource),
       fallbackTitle: options?.fallbackTitle,
       fileName: options?.fileName,
-      markDirty: options?.markDirty
+      markDirty: options?.markDirty,
+      bundleStems: options?.bundleStems
     };
     editorRef.current.loadScore(cloneScoreSource(resolvedSource));
   }, []);
@@ -2822,8 +2877,16 @@ function App() {
       const prepared = await prepareImportedFile(file, editorRef.current?.api?.settings);
       loadScoreSource(prepared.source, {
         fallbackTitle: prepared.fallbackTitle,
-        fileName: prepared.fileName
+        fileName: prepared.fileName,
+        bundleStems: prepared.bundleStems
       });
+      if (prepared.bundleStems && prepared.bundleStems.length > 0) {
+        showToast(
+          `Loaded Studio Bundle with ${prepared.bundleStems.length} rendered track${prepared.bundleStems.length === 1 ? '' : 's'}`,
+          'info',
+          3400
+        );
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : `Failed to import "${file.name}".`;
       showToast(message, 'error', 5200);
@@ -3086,6 +3149,10 @@ function App() {
     }
 
     setTrackSettings(initialSettings);
+    void studioEngineRef.current?.bindScore(playlistId, loadedScore, editorRef.current?.api ?? null, {
+      preloadedBundleStems: playlistLoad?.bundleStems,
+      trackSettings: initialSettings
+    });
     scheduleIdleBaselineCapture();
     if (isHydratingActiveSongRef.current) {
       isHydratingActiveSongRef.current = false;
@@ -3126,6 +3193,7 @@ function App() {
   const deletePlaylistSong = (song: PlaylistSong) => {
     fileHandleMapRef.current.delete(song.id);
     songViewStateMapRef.current.delete(song.id);
+    void studioEngineRef.current?.deleteSongStems(song.id);
     const songIndex = playlist.findIndex(item => item.id === song.id);
     const nextPlaylist = playlist.filter(item => item.id !== song.id);
     setPlaylist(nextPlaylist);
@@ -3166,6 +3234,7 @@ function App() {
         metadataNoticeTimerRef.current = null;
       }
       editorRef.current?.clearScore();
+      studioEngineRef.current?.clearScore();
       pendingPlaylistLoadRef.current = null;
       lastRenderedRef.current = null;
       currentTickRef.current = 0;
@@ -3327,6 +3396,7 @@ function App() {
       metadataNoticeTimerRef.current = null;
     }
     editorRef.current?.clearScore();
+    studioEngineRef.current?.clearScore();
     pendingPlaylistLoadRef.current = null;
     lastRenderedRef.current = null;
     currentTickRef.current = 0;
@@ -3396,6 +3466,12 @@ function App() {
     setRightPanelTab(DEFAULT_USER_PREFERENCES.rightPanelTab);
     setCollapsedSidebarSections({ ...DEFAULT_USER_PREFERENCES.collapsedSidebarSections });
     setShowFretboard(DEFAULT_USER_PREFERENCES.showFretboard);
+    setIsStudioWarningDismissed(false);
+    try {
+      window.localStorage.removeItem('tabengine:studio-warning-dismissed');
+    } catch {
+      // Ignore storage failures
+    }
     showToast('Cleared interface display preferences', 'info', 2800);
   };
 
@@ -4087,6 +4163,248 @@ function App() {
     });
   }, [applyPlaybackSpeedPercent]);
 
+  useLayoutEffect(() => {
+    advanceSpeedTrainerOnLoopWrapRef.current = advanceSpeedTrainerOnLoopWrap;
+  }, [advanceSpeedTrainerOnLoopWrap]);
+
+  // Initialize StudioAudioEngine once for the lifetime of the app
+  useEffect(() => {
+    const engine = new StudioAudioEngine({
+      onTimeUpdate: (timeMs) => {
+        editorRef.current?.updateExternalMediaPosition(timeMs);
+      },
+      onPlaybackEnded: () => {
+        editorRef.current?.stop();
+      },
+      onLoopWrapped: () => {
+        advanceSpeedTrainerOnLoopWrapRef.current();
+      }
+    });
+    studioEngineRef.current = engine;
+    const unsubscribe = engine.subscribe(nextSnap => {
+      setStudioSnapshot(nextSnap);
+    });
+    return () => {
+      unsubscribe();
+      engine.dispose();
+      studioEngineRef.current = null;
+    };
+  }, []);
+
+  // Switch alphaTab between Classic MIDI synthesizer and ExternalMedia Studio playback
+  useEffect(() => {
+    const engine = studioEngineRef.current;
+    if (!engine) return;
+    editorRef.current?.setAudioPlaybackMode(studioSnapshot.playbackMode, engine.player);
+  }, [studioSnapshot.playbackMode]);
+
+  // Keep HybridStemPlayer mixer & practice settings in sync with React state
+  useEffect(() => {
+    studioEngineRef.current?.setTrackSettings(trackSettings);
+  }, [trackSettings]);
+
+  useEffect(() => {
+    studioEngineRef.current?.setPlaybackRate(playbackSpeed);
+  }, [playbackSpeed]);
+
+  useEffect(() => {
+    studioEngineRef.current?.setMasterVolume(masterVolumePercent / 100);
+  }, [masterVolumePercent]);
+
+  useEffect(() => {
+    studioEngineRef.current?.player.setGlobalTranspose(globalTransposeSemitones);
+  }, [globalTransposeSemitones]);
+
+  useEffect(() => {
+    studioEngineRef.current?.player.setMetronomeVolume(isMetronomeEnabled ? 1 : 0);
+  }, [isMetronomeEnabled]);
+
+  useEffect(() => {
+    studioEngineRef.current?.player.setCountInVolume(isCountInEnabled ? 1 : 0);
+  }, [isCountInEnabled]);
+
+  useEffect(() => {
+    const engine = studioEngineRef.current;
+    if (!engine) return;
+    const ctx = engine.getCompiledContext();
+    if (isLoopEnabled && effectiveLoopTicks && ctx) {
+      const startMs = ctx.converter.tickToSec(effectiveLoopTicks.startTick) * 1000;
+      const endMs = ctx.converter.tickToSec(effectiveLoopTicks.endTick) * 1000;
+      engine.player.setLoopRangeMs(startMs, endMs, endMs > startMs);
+    } else if (isLoopEnabled && ctx) {
+      engine.player.setLoopRangeMs(0, ctx.timeline.durationSec * 1000, ctx.timeline.durationSec > 0);
+    } else {
+      engine.player.setLoopRangeMs(0, 0, false);
+    }
+  }, [isLoopEnabled, effectiveLoopTicks, studioSnapshot.playbackMode]);
+
+  // Debounced staleness detection whenever notes, tuning, bars, or tempo are edited
+  useEffect(() => {
+    if (scoreEditRevision === 0) return;
+    const timer = window.setTimeout(() => {
+      studioEngineRef.current?.refreshAfterScoreEdit();
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [scoreEditRevision]);
+
+  const executeStudioEngineAction = useCallback((action: 'activate-studio' | 'render-all') => {
+    const engine = studioEngineRef.current;
+    if (!engine || !stateRef.current.score) return;
+
+    if (action === 'render-all') {
+      engine.queueRenderAllTracks(stateRef.current.trackOrder);
+      showToast('Generating Studio Engine tracks…', 'info', 3000);
+      return;
+    }
+
+    const snap = engine.getSnapshot();
+    if (!snap.hasAnyRenderedStem) {
+      engine.queueRenderAllTracks(stateRef.current.trackOrder);
+      showToast('Generating Studio Engine tracks…', 'info', 3000);
+      return;
+    }
+    void engine.setPlaybackMode('studio');
+  }, [showToast]);
+
+  const handleSetAudioPlaybackMode = useCallback((mode: AudioPlaybackMode) => {
+    const engine = studioEngineRef.current;
+    if (!engine || !stateRef.current.score) return;
+    if (mode === 'classic') {
+      void engine.setPlaybackMode('classic');
+      return;
+    }
+    const snap = engine.getSnapshot();
+    if (snap.playbackMode === 'studio') return;
+    if (snap.hasAnyRenderedStem) {
+      void engine.setPlaybackMode('studio');
+      return;
+    }
+    if (snap.isRenderingAny) return;
+
+    if (!isStudioWarningDismissed) {
+      setStudioWarningDontShowAgain(false);
+      setPendingStudioWarningAction('activate-studio');
+      return;
+    }
+    executeStudioEngineAction('activate-studio');
+  }, [executeStudioEngineAction, isStudioWarningDismissed]);
+
+  const handleConfirmStudioWarning = useCallback(() => {
+    const action = pendingStudioWarningAction;
+    if (studioWarningDontShowAgain) {
+      setIsStudioWarningDismissed(true);
+      try {
+        window.localStorage.setItem('tabengine:studio-warning-dismissed', '1');
+      } catch {
+        // Ignore storage failures
+      }
+    }
+    setPendingStudioWarningAction(null);
+    if (action) {
+      executeStudioEngineAction(action);
+    }
+  }, [executeStudioEngineAction, pendingStudioWarningAction, studioWarningDontShowAgain]);
+
+  const handleStudioWarningDialogClose = useCallback(() => {
+    setPendingStudioWarningAction(null);
+  }, []);
+
+  const handleSelectTrackTonePreset = useCallback((trackIndex: number, presetId: string) => {
+    studioEngineRef.current?.setTrackTonePreset(trackIndex, presetId);
+  }, []);
+
+  const handleRenderSingleTrack = useCallback((trackIndex: number, presetId: string) => {
+    studioEngineRef.current?.queueTrackRender(trackIndex, presetId);
+  }, []);
+
+  const handleCancelTrackRender = useCallback((trackIndex: number) => {
+    studioEngineRef.current?.cancelTrackRender(trackIndex);
+  }, []);
+
+  const handleRenderAllTracks = useCallback(() => {
+    const engine = studioEngineRef.current;
+    if (!engine || !stateRef.current.score) return;
+    const snap = engine.getSnapshot();
+    if (snap.isRenderingAny || (snap.allTracksRendered && snap.staleTrackCount === 0)) return;
+
+    if (!isStudioWarningDismissed) {
+      setStudioWarningDontShowAgain(false);
+      setPendingStudioWarningAction('render-all');
+      return;
+    }
+    executeStudioEngineAction('render-all');
+  }, [executeStudioEngineAction, isStudioWarningDismissed]);
+
+  const handleCancelAllRenders = useCallback(() => {
+    studioEngineRef.current?.cancelAllRenders();
+  }, []);
+
+  const handleSaveStudioBundle = useCallback(async () => {
+    const curScore = stateRef.current.score;
+    const api = editorRef.current?.api;
+    const engine = studioEngineRef.current;
+    if (!curScore || !api || !engine || isSaving) return;
+
+    setIsSaving(true);
+    try {
+      const baseName = sanitizeFileBaseName(curScore.title || 'untitled-tab');
+      const gpBytes = exportScoreToGp7(curScore, api.settings, temporarilyStripSelectionStyles);
+      const { bytes, stemCount } = await engine.exportStudioBundle(gpBytes);
+      const result = await saveBytesToDisk(
+        bytes,
+        `${baseName}${TABENGINE_BUNDLE_EXTENSION}`,
+        TABENGINE_BUNDLE_MIME,
+        {
+          useFilePicker: true,
+          pickerDescription: 'Tab Engine Studio Bundle (.tabengine)',
+          extension: TABENGINE_BUNDLE_EXTENSION
+        }
+      );
+      if (result.status === 'saved') {
+        const msg =
+          stemCount > 0
+            ? `Saved ${result.fileName} (${stemCount} rendered track${stemCount === 1 ? '' : 's'})`
+            : `Saved ${result.fileName}`;
+        showExportNotice(msg);
+        showToast(msg, 'info', 3200);
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to save Studio Bundle.';
+      showExportNotice(msg);
+      showToast(msg, 'error', 4800);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [isSaving, showExportNotice, showToast, temporarilyStripSelectionStyles]);
+
+  const handleExportMixdown = useCallback(async (format: 'ogg' | 'wav') => {
+    const curScore = stateRef.current.score;
+    const engine = studioEngineRef.current;
+    if (!curScore || !engine || isSaving) return;
+
+    setIsSaving(true);
+    try {
+      const baseName = sanitizeFileBaseName(curScore.title || 'untitled-tab');
+      const { bytes, mimeType, extension } = await engine.exportMixdownAudio(format);
+      const result = await saveBytesToDisk(bytes, `${baseName} (Studio Mix)${extension}`, mimeType, {
+        useFilePicker: true,
+        pickerDescription: format === 'wav' ? 'WAV Audio (.wav)' : 'Ogg Opus Audio (.ogg)',
+        extension
+      });
+      if (result.status === 'saved') {
+        const msg = `Exported ${result.fileName}`;
+        showExportNotice(msg);
+        showToast(msg, 'info', 3000);
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'Failed to export Studio audio mixdown.';
+      showExportNotice(msg);
+      showToast(msg, 'error', 4800);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [isSaving, showExportNotice, showToast]);
+
   const handleMasterVolumeChange = useCallback((percent: number) => {
     const clamped = Math.max(0, Math.min(100, Math.round(percent)));
     setMasterVolumePercent(clamped);
@@ -4260,6 +4578,7 @@ function App() {
       if (
         deleteTrackDialogRef.current?.open ||
         addTrackDialogRef.current?.open ||
+        studioWarningDialogRef.current?.open ||
         isNewSongDialogOpen ||
         isTunerDialogOpen
       ) {
@@ -5034,6 +5353,7 @@ function App() {
     lastRenderedRef.current = null;
     setTrackNameRevision(revision => revision + 1);
     setScoreEditRevision(revision => revision + 1);
+    void studioEngineRef.current?.handleTrackDeleted(trackIndex);
     editorRef.current?.reloadMidi(true);
   }, [recordUndoSnapshot, selectTabCell]);
 
@@ -5266,6 +5586,7 @@ function App() {
     )));
     setTrackNameRevision(revision => revision + 1);
     setScoreEditRevision(revision => revision + 1);
+    void studioEngineRef.current?.handleTrackDeleted(trackIndex);
     editorRef.current?.reloadMidi(true);
   }, [activePlaylistId, recordUndoSnapshot, selectTabCell]);
 
@@ -5566,18 +5887,52 @@ function App() {
           trackLinkedNoteBar(note.letRingDestination);
         }
         break;
-      case 'tie':
+      case 'tie': {
         if (note.isTieOrigin || note.isTieDestination || note.tieOrigin || note.tieDestination) {
           clearSelectedNoteTie();
         } else {
-          const nextNote = alphaTab.model.Note.nextNoteOnSameLine(note);
-          if (!nextNote) return;
-          note.tieDestination = nextNote;
-          nextNote.tieOrigin = note;
-          nextNote.isTieDestination = true;
-          trackLinkedNoteBar(nextNote);
+          const findForwardNote = (origin: alphaTab.model.Note): alphaTab.model.Note | null => {
+            if (origin.isStringed) {
+              return alphaTab.model.Note.nextNoteOnSameLine(origin);
+            }
+            let nextBeat = origin.beat.nextBeat;
+            while (nextBeat && nextBeat.voice.bar.index <= origin.beat.voice.bar.index + 3) {
+              const match = nextBeat.getNoteWithRealValue(origin.realValue);
+              if (match) return match;
+              nextBeat = nextBeat.nextBeat;
+            }
+            return null;
+          };
+
+          const forwardNote = findForwardNote(note);
+          const backwardNote = alphaTab.model.Note.findTieOrigin(note);
+          const forwardSamePitch = Boolean(
+            forwardNote &&
+            (note.isStringed ? forwardNote.fret === note.fret : forwardNote.realValue === note.realValue)
+          );
+          const backwardSamePitch = Boolean(
+            backwardNote &&
+            (note.isStringed ? backwardNote.fret === note.fret : backwardNote.realValue === note.realValue)
+          );
+
+          if (forwardNote && (forwardSamePitch || !backwardSamePitch)) {
+            note.tieDestination = forwardNote;
+            forwardNote.tieOrigin = note;
+            forwardNote.isTieDestination = true;
+            trackLinkedNoteBar(forwardNote);
+          } else if (backwardNote) {
+            backwardNote.tieDestination = note;
+            note.tieOrigin = backwardNote;
+            note.isTieDestination = true;
+            trackLinkedNoteBar(backwardNote);
+          } else {
+            undoStackRef.current.pop();
+            syncHistoryMeta();
+            return;
+          }
         }
         break;
+      }
       case 'hammerPull': {
         if (hasHammerPull(note)) {
           const inferred = findHammerPullOriginForNote(note);
@@ -6217,6 +6572,47 @@ function App() {
               <span ref={currentTimeSpanRef}>0:00</span>
               <span>/</span>
               <span ref={endTimeSpanRef}>0:00</span>
+            </div>
+            <div
+              className={`audio-mode-segmented ${studioSnapshot.isRenderingAny ? 'is-rendering' : ''}`}
+              role="group"
+              aria-label="Audio playback engine"
+              style={{
+                '--tab-count': 2,
+                '--active-index': studioSnapshot.playbackMode === 'studio' ? 1 : 0
+              } as React.CSSProperties}
+            >
+              <button
+                type="button"
+                className={studioSnapshot.playbackMode === 'classic' ? 'active' : ''}
+                aria-pressed={studioSnapshot.playbackMode === 'classic'}
+                disabled={!score}
+                title="Play all tracks with built-in MIDI synthesizer"
+                onClick={() => handleSetAudioPlaybackMode('classic')}
+              >
+                MIDI
+              </button>
+              <button
+                type="button"
+                className={studioSnapshot.playbackMode === 'studio' ? 'active' : ''}
+                aria-pressed={studioSnapshot.playbackMode === 'studio'}
+                disabled={!score}
+                title={
+                  studioSnapshot.hasAnyRenderedStem
+                    ? `Play rendered Studio Engine tracks (${studioSnapshot.renderedTrackCount}/${studioSnapshot.totalTrackCount} ready)`
+                    : 'Generate realistic Studio Engine audio for all tracks'
+                }
+                onClick={() => handleSetAudioPlaybackMode('studio')}
+              >
+                Studio Engine
+                {studioSnapshot.isRenderingAny ? (
+                  <span className="studio-spinner" aria-hidden="true" />
+                ) : studioSnapshot.hasAnyRenderedStem ? (
+                  <span className="audio-mode-count">
+                    {studioSnapshot.renderedTrackCount}/{studioSnapshot.totalTrackCount}
+                  </span>
+                ) : null}
+              </button>
             </div>
             <div className="history-cluster" role="group" aria-label="History controls">
               <ToolbarButton
@@ -6915,8 +7311,14 @@ function App() {
               lastAutosavedAt={lastAutosavedAt}
               exportNotice={exportNotice}
               isSaving={isSaving}
+              renderedStemCount={studioSnapshot.renderedTrackCount + studioSnapshot.staleTrackCount}
+              totalTrackCount={studioSnapshot.totalTrackCount}
+              estimatedBundleBytes={studioSnapshot.estimatedBundleBytes}
               onSaveGp={() => void handleSaveGp(false)}
               onSaveGpAs={() => void handleSaveGp(true)}
+              onSaveStudioBundle={() => void handleSaveStudioBundle()}
+              onExportMixdownOgg={() => void handleExportMixdown('ogg')}
+              onExportMixdownWav={() => void handleExportMixdown('wav')}
               onExportMidi={() => void handleExportMidi()}
               onExportAlphaTex={() => void handleExportAlphaTex()}
               onPrintPdf={handlePrintPdf}
@@ -7053,6 +7455,127 @@ function App() {
                         <Icon name="plus" />
                       </button>
                     </div>
+                    {score && (
+                      <div className={`studio-audio-bar ${studioSnapshot.isRenderingAny ? 'is-rendering' : ''}`}>
+                        <div className="studio-audio-bar-top">
+                          <div className="studio-audio-bar-copy">
+                            <span className="studio-audio-bar-title">
+                              {studioSnapshot.isRenderingAny && (
+                                <span className="studio-spinner" aria-hidden="true" />
+                              )}
+                              <strong>Studio Engine</strong>
+                            </span>
+                            <small>
+                              {studioSnapshot.isRenderingAny
+                                ? `Rendering (${studioSnapshot.renderedTrackCount}/${studioSnapshot.totalTrackCount})…`
+                                : studioSnapshot.allTracksRendered
+                                  ? `All ${studioSnapshot.totalTrackCount} tracks ready`
+                                  : studioSnapshot.renderedTrackCount > 0
+                                    ? `${studioSnapshot.renderedTrackCount}/${studioSnapshot.totalTrackCount} tracks rendered`
+                                    : studioSnapshot.hasNativeVstHost
+                                      ? 'Native VST Host ready'
+                                      : 'NAM WASM · Client-side'}
+                            </small>
+                          </div>
+                          {studioSnapshot.isRenderingAny ? (
+                            <button
+                              type="button"
+                              className="studio-bar-action cancel"
+                              onClick={handleCancelAllRenders}
+                            >
+                              Cancel
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="studio-bar-action primary"
+                              disabled={studioSnapshot.allTracksRendered && studioSnapshot.staleTrackCount === 0}
+                              onClick={handleRenderAllTracks}
+                              title="Generate realistic Studio audio for all tracks"
+                            >
+                              {studioSnapshot.allTracksRendered && studioSnapshot.staleTrackCount === 0
+                                ? 'All Ready'
+                                : studioSnapshot.renderedTrackCount > 0
+                                  ? 'Render Rest'
+                                  : 'Generate All'}
+                            </button>
+                          )}
+                        </div>
+                        {studioSnapshot.isRenderingAny && studioSnapshot.totalTrackCount > 0 && (
+                          <div className="studio-audio-bar-progress" aria-hidden="true">
+                            <div
+                              className="studio-audio-bar-progress-fill"
+                              style={{
+                                width: `${Math.max(
+                                  4,
+                                  Math.min(
+                                    100,
+                                    (Object.values(studioSnapshot.trackStates).reduce(
+                                      (acc, st) =>
+                                        acc + (st.status === 'ready' ? 1 : st.status === 'rendering' ? st.progress : 0),
+                                      0
+                                    ) /
+                                      studioSnapshot.totalTrackCount) *
+                                      100
+                                  )
+                                ).toFixed(1)}%`
+                              }}
+                            />
+                          </div>
+                        )}
+                        <div className="studio-audio-bar-controls">
+                          <div
+                            className="display-layout-segmented studio-mode-switch"
+                            role="group"
+                            aria-label="Global audio mode"
+                            style={{
+                              '--tab-count': 2,
+                              '--active-index': studioSnapshot.playbackMode === 'studio' ? 1 : 0
+                            } as React.CSSProperties}
+                          >
+                            <button
+                              type="button"
+                              className={studioSnapshot.playbackMode === 'classic' ? 'active' : ''}
+                              aria-pressed={studioSnapshot.playbackMode === 'classic'}
+                              onClick={() => handleSetAudioPlaybackMode('classic')}
+                            >
+                              MIDI
+                            </button>
+                            <button
+                              type="button"
+                              className={studioSnapshot.playbackMode === 'studio' ? 'active' : ''}
+                              aria-pressed={studioSnapshot.playbackMode === 'studio'}
+                              disabled={!score}
+                              title={
+                                studioSnapshot.hasAnyRenderedStem
+                                  ? `Play rendered Studio Engine tracks (${studioSnapshot.renderedTrackCount}/${studioSnapshot.totalTrackCount} ready)`
+                                  : 'Generate realistic Studio Engine audio for all tracks'
+                              }
+                              onClick={() => handleSetAudioPlaybackMode('studio')}
+                            >
+                              {studioSnapshot.isRenderingAny && (
+                                <span className="studio-spinner" aria-hidden="true" />
+                              )}
+                              <span>Studio Engine</span>
+                            </button>
+                          </div>
+                          {studioSnapshot.hasAnyRenderedStem && (
+                            <button
+                              type="button"
+                              className="studio-bar-save-btn"
+                              disabled={isSaving}
+                              onClick={() => void handleSaveStudioBundle()}
+                              title="Save score and rendered tracks as a portable .tabengine file"
+                            >
+                              <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+                              </svg>
+                              <span>Save .tabengine</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
                     <div
                       ref={sideTrackListRef}
                       className={`side-track-list ${sideTrackDrag ? 'is-reordering' : ''}`}
@@ -7173,6 +7696,14 @@ function App() {
                                       />
                                     </label>
                                   </div>
+                                  <StudioTrackControls
+                                    track={track}
+                                    state={studioSnapshot.trackStates[track.index]}
+                                    hasNativeVstHost={studioSnapshot.hasNativeVstHost}
+                                    onSelectTonePreset={handleSelectTrackTonePreset}
+                                    onRenderTrack={handleRenderSingleTrack}
+                                    onCancelRender={handleCancelTrackRender}
+                                  />
                                 </div>
                               </div>
                             );
@@ -8906,6 +9437,55 @@ function App() {
           </a>
         </footer>
       </main>
+
+      <dialog
+        ref={studioWarningDialogRef}
+        className="confirm-dialog studio-warning-dialog"
+        aria-labelledby="studio-warning-dialog-title"
+        aria-describedby="studio-warning-dialog-desc"
+        onClose={handleStudioWarningDialogClose}
+      >
+        <div className="studio-warning-header">
+          <span className="studio-warning-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            </svg>
+          </span>
+          <h1 id="studio-warning-dialog-title">Studio Engine is resource-intensive</h1>
+        </div>
+        <div id="studio-warning-dialog-desc" className="studio-warning-body">
+          <p>
+            <strong>Studio Engine</strong> runs neural amp modeling (NAM WASM), cabinet impulse-response convolution, and multi-sample instrument synthesis directly in your browser.
+          </p>
+          <p>
+            Rendering realistic audio stems across tracks uses significant CPU and memory and may temporarily affect device responsiveness. You can cancel or switch back to MIDI at any time.
+          </p>
+        </div>
+        <label className="studio-warning-dismiss">
+          <input
+            type="checkbox"
+            checked={studioWarningDontShowAgain}
+            onChange={(e) => setStudioWarningDontShowAgain(e.target.checked)}
+          />
+          <span>Don&apos;t show this warning again</span>
+        </label>
+        <div className="confirm-dialog-actions">
+          <button
+            type="button"
+            className="confirm-dialog-cancel"
+            onClick={() => setPendingStudioWarningAction(null)}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="confirm-dialog-primary"
+            onClick={handleConfirmStudioWarning}
+          >
+            {pendingStudioWarningAction === 'render-all' ? 'Generate tracks' : 'Continue & generate'}
+          </button>
+        </div>
+      </dialog>
 
       <dialog
         ref={deleteTrackDialogRef}

@@ -8,14 +8,22 @@ import { fileURLToPath } from 'node:url'
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url))
 const alphaTabDist = path.resolve(projectRoot, 'node_modules/@coderline/alphatab/dist')
+const namDist = path.resolve(projectRoot, 'node_modules/neural-amp-modeler-wasm/dist')
 
 const contentTypes: Record<string, string> = {
   '.eot': 'application/vnd.ms-fontobject',
+  '.flac': 'audio/flac',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.nam': 'application/json; charset=utf-8',
+  '.ogg': 'audio/ogg',
   '.otf': 'font/otf',
   '.sf2': 'audio/soundfont',
   '.sf3': 'audio/soundfont',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.wav': 'audio/wav',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2'
 }
@@ -67,6 +75,48 @@ const alphaTabAssets = (): Plugin => ({
   }
 })
 
+const namAssets = (): Plugin => ({
+  name: 'tab-engine-nam-assets',
+  configureServer(server) {
+    server.middlewares.use('/nam', (req, res, next) => {
+      const requestPath = decodeURIComponent((req.url ?? '').split('?')[0] ?? '')
+      const filePath = path.resolve(namDist, requestPath.replace(/^[/\\]+/, ''))
+      const relativeFilePath = path.relative(namDist, filePath)
+
+      if (relativeFilePath.startsWith('..') || path.isAbsolute(relativeFilePath)) {
+        res.statusCode = 403
+        res.end('Forbidden')
+        return
+      }
+
+      try {
+        const stats = statSync(filePath)
+        if (!stats.isFile()) {
+          next()
+          return
+        }
+
+        const contentType = contentTypes[path.extname(filePath)]
+        if (contentType) {
+          res.setHeader('Content-Type', contentType)
+        }
+        createReadStream(filePath).pipe(res)
+      } catch {
+        next()
+      }
+    })
+  },
+  closeBundle() {
+    const outDir = path.resolve(projectRoot, 'dist')
+    const namOutDir = path.join(outDir, 'nam')
+    mkdirSync(namOutDir, { recursive: true })
+
+    for (const file of ['nam-worklet.js', 'nam-engine.wasm']) {
+      copyFileSync(path.join(namDist, file), path.join(namOutDir, file))
+    }
+  }
+})
+
 const preloadPrimaryFont = (): Plugin => ({
   name: 'tab-engine-preload-primary-font',
   transformIndexHtml: {
@@ -101,7 +151,7 @@ const preloadPrimaryFont = (): Plugin => ({
 // https://vite.dev/config/
 export default defineConfig({
   base: './',
-  plugins: [react(), alphaTab({ assetOutputDir: false }), alphaTabAssets(), preloadPrimaryFont()],
+  plugins: [react(), alphaTab({ assetOutputDir: false }), alphaTabAssets(), namAssets(), preloadPrimaryFont()],
   build: {
     rolldownOptions: {
       output: {

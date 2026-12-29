@@ -1,6 +1,12 @@
 import * as alphaTab from '@coderline/alphatab';
+import {
+  TABENGINE_BUNDLE_EXTENSION,
+  unpackTabEngineBundle
+} from '../audio/storage/tabengineBundle';
+import type { StoredTrackStem } from '../audio/types';
 
 export const SUPPORTED_IMPORT_EXTENSIONS: ReadonlySet<string> = new Set([
+  TABENGINE_BUNDLE_EXTENSION,
   '.gp',
   '.gp3',
   '.gp4',
@@ -17,10 +23,10 @@ export const SUPPORTED_IMPORT_EXTENSIONS: ReadonlySet<string> = new Set([
 ]);
 
 export const SUPPORTED_IMPORT_ACCEPT =
-  '.gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.xml,.musicxml,.mxl,.atex,.alphatex,.capx';
+  '.tabengine,.gp,.gp3,.gp4,.gp5,.gpx,.gp7,.gp8,.xml,.musicxml,.mxl,.atex,.alphatex,.capx';
 
 export const SUPPORTED_IMPORT_SUMMARY =
-  'Guitar Pro (.gp, .gp3–.gp8, .gpx), MusicXML (.xml, .musicxml, .mxl), AlphaTex (.atex), Capella (.capx)';
+  'Tab Engine Studio (.tabengine), Guitar Pro (.gp, .gp3–.gp8, .gpx), MusicXML (.xml, .musicxml, .mxl), AlphaTex (.atex), Capella (.capx)';
 
 const ALPHATEX_EXTENSIONS: ReadonlySet<string> = new Set(['.atex', '.alphatex']);
 
@@ -44,6 +50,8 @@ export interface PreparedImportedFile {
   source: unknown;
   fallbackTitle: string;
   fileName: string;
+  /** Pre-rendered realistic audio stems loaded from a .tabengine Studio Bundle */
+  bundleStems?: StoredTrackStem[];
 }
 
 export const prepareImportedFile = async (
@@ -72,6 +80,18 @@ export const prepareImportedFile = async (
   const data = await file.arrayBuffer();
   if (data.byteLength === 0) {
     throw new Error(`"${file.name}" is empty.`);
+  }
+
+  if (ext === TABENGINE_BUNDLE_EXTENSION) {
+    const unpacked = await unpackTabEngineBundle(data);
+    const { repairGpBufferIfNeeded } = await import('./gpFileRepair');
+    const preparedGp = await repairGpBufferIfNeeded(unpacked.gpScoreBuffer);
+    return {
+      source: preparedGp,
+      fallbackTitle: unpacked.manifest.song.title || fallbackTitle,
+      fileName: file.name,
+      bundleStems: unpacked.stems
+    };
   }
 
   const header = new Uint8Array(data, 0, Math.min(4, data.byteLength));

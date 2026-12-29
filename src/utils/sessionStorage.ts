@@ -1,4 +1,5 @@
 import type { TrackSettings } from '../components/TimelineView';
+import type { RenderedTrackStemMeta } from '../audio/types';
 import type { ScoreLayoutMode, ScoreSurfaceMode } from './scoreStyling';
 
 export type PersistedThemeMode = 'dark' | 'light';
@@ -250,9 +251,20 @@ export const isLazyPersistedJsonSource = (source: unknown): source is LazyPersis
 };
 
 const DB_NAME = 'tabengine-session-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const SONGS_STORE = 'songs';
 const META_STORE = 'meta';
+const STEMS_STORE = 'stems';
+
+export interface PersistedTrackStemRecord {
+  /** Composite key: `${songId}:${trackIndex}` */
+  key: string;
+  songId: string;
+  trackIndex: number;
+  meta: RenderedTrackStemMeta;
+  audioBuffer: ArrayBuffer;
+  updatedAt: number;
+}
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -272,6 +284,10 @@ const openSessionDb = (): Promise<IDBDatabase> => {
       }
       if (!db.objectStoreNames.contains(META_STORE)) {
         db.createObjectStore(META_STORE, { keyPath: 'key' });
+      }
+      if (!db.objectStoreNames.contains(STEMS_STORE)) {
+        const stemStore = db.createObjectStore(STEMS_STORE, { keyPath: 'key' });
+        stemStore.createIndex('songId', 'songId', { unique: false });
       }
     };
 
@@ -425,12 +441,18 @@ export const deletePersistedSong = async (
   meta: Omit<PersistedSessionMeta, 'key'>
 ): Promise<void> => {
   try {
-    await runTransaction([SONGS_STORE, META_STORE], 'readwrite', tx => {
+    await runTransaction([SONGS_STORE, META_STORE, STEMS_STORE], 'readwrite', async tx => {
       tx.objectStore(SONGS_STORE).delete(songId);
       tx.objectStore(META_STORE).put({
         key: 'session',
         ...meta
       } satisfies PersistedSessionMeta);
+      const stemsStore = tx.objectStore(STEMS_STORE);
+      const songIdx = stemsStore.index('songId');
+      const keys = await idbRequest<IDBValidKey[]>(songIdx.getAllKeys(songId));
+      for (const k of keys) {
+        stemsStore.delete(k);
+      }
     });
   } catch {
     // Ignore errors
@@ -439,9 +461,63 @@ export const deletePersistedSong = async (
 
 export const clearPersistedSession = async (): Promise<void> => {
   try {
-    await runTransaction([SONGS_STORE, META_STORE], 'readwrite', tx => {
+    await runTransaction([SONGS_STORE, META_STORE, STEMS_STORE], 'readwrite', tx => {
       tx.objectStore(SONGS_STORE).clear();
       tx.objectStore(META_STORE).clear();
+      tx.objectStore(STEMS_STORE).clear();
+    });
+  } catch {
+    // Ignore errors
+  }
+};
+
+export const savePersistedTrackStem = async (
+  record: PersistedTrackStemRecord
+): Promise<void> => {
+  try {
+    await runTransaction([STEMS_STORE], 'readwrite', tx => {
+      tx.objectStore(STEMS_STORE).put(record);
+    });
+  } catch {
+    // Ignore IndexedDB quota / private browsing errors
+  }
+};
+
+export const loadPersistedSongStems = async (
+  songId: string
+): Promise<PersistedTrackStemRecord[]> => {
+  try {
+    return await runTransaction([STEMS_STORE], 'readonly', async tx => {
+      const index = tx.objectStore(STEMS_STORE).index('songId');
+      const records = await idbRequest<PersistedTrackStemRecord[]>(index.getAll(songId));
+      return records ?? [];
+    });
+  } catch {
+    return [];
+  }
+};
+
+export const deletePersistedTrackStem = async (
+  songId: string,
+  trackIndex: number
+): Promise<void> => {
+  try {
+    await runTransaction([STEMS_STORE], 'readwrite', tx => {
+      tx.objectStore(STEMS_STORE).delete(`${songId}:${trackIndex}`);
+    });
+  } catch {
+    // Ignore errors
+  }
+};
+
+export const deleteAllPersistedSongStems = async (songId: string): Promise<void> => {
+  try {
+    await runTransaction([STEMS_STORE], 'readwrite', async tx => {
+      const store = tx.objectStore(STEMS_STORE);
+      const keys = await idbRequest<IDBValidKey[]>(store.index('songId').getAllKeys(songId));
+      for (const k of keys) {
+        store.delete(k);
+      }
     });
   } catch {
     // Ignore errors
